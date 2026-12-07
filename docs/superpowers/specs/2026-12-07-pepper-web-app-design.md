@@ -1,9 +1,9 @@
 # Pepper web app: design
 
 - Date: 2026-12-07
-- Status: awaiting the owner's approval
+- Status: approved by the owner on 2026-12-07
 - Owner: the person who asked for the app and whose table's rules it plays
-- Reviewed: four independent reviews on 2026-12-07 (as the builder, on the rules, on feasibility, and as a player), then independent checks of the revision (review coverage, the rules against the owner's answers, internal consistency, and platform facts). Their findings are folded in. A test run of the rule-of-thumb player in 7.3 was still in progress when this was handed over, so the exact rules in that section may be adjusted.
+- Reviewed: four independent reviews on 2026-12-07 (as the builder, on the rules, on feasibility, and as a player), then independent checks of the revision (review coverage, the rules against the owner's answers, internal consistency, and platform facts). Their findings are folded in. A test run of the rule-of-thumb player in 7.3 (1,000,000 dealt hands, and 208,000 deals solved exactly) finished after the owner approved the design. It changed four things in that section and nothing outside it: the hand count, the partner-or-alone rule, the let-go rule and the wording of the discard rule.
 
 ## 1. What this is and why
 
@@ -362,23 +362,24 @@ A second, simple computer player, defined here and then frozen under a version n
 
 **Hand count.** An estimate of the tricks a hand takes, for a given trump and for playing with partner or alone.
 
-- With a trump suit: trumps held in unbroken order from the right bower down count 1 each. Any other trump counts ½, except that the left bower and the ace of trump count 1 when the hand holds three or more trumps. An ace outside trump counts 1 if its suit has at most two cards in the hand, otherwise ½. A king outside trump counts ½ if the hand also holds that suit's ace.
-- At no trump: each ace counts 1. A king counts 1 with its suit's ace, ½ with any other card of its suit, otherwise 0. A queen counts ½ with both the ace and king of its suit.
+- With a trump suit: trumps held in unbroken order from the right bower down count 1 each. Any other trump counts ½, except that the left bower and the ace of trump count 1 when the hand holds three or more trumps (every trump in the hand counts toward the three). An ace outside trump counts 1 if its suit has at most two cards in the hand, otherwise ½; the ace itself is one of those cards and a left bower is not. A king outside trump counts ½ if the hand also holds that suit's ace. Then take off ½ for each trump the hand is short of three.
+- At no trump: each ace counts 1. Only on a hand where the bidder leads at no trump (the other setting in 5.12), a king also counts 1 with its suit's ace or ½ with any other card of its suit, and a queen counts ½ with both the ace and king of its suit. When the bidder's left leads, the other team runs its own suits first and those cards win almost nothing.
 - With partner along, add 1.
+- The count alone is always of the six cards as dealt.
 
 **Bidding.** Take the best count with partner over the five trump choices, rounded down. Pick the highest of these that applies: big pepper when the best count alone is 6; little pepper when the best count with partner is 6 or more; otherwise the highest allowed number that is not above that figure. Make that bid only if it beats the current bid; otherwise pass. As forced dealer, make the bid these rules give, or the lowest allowed bid if they give none.
 
 **Trump.** The choice with the best count; equal counts are settled in the order spades, hearts, diamonds, clubs, no trump.
 
-**Partner or alone.** On little pepper, take a card. On a bid of 1 to 5, bring partner along, unless the count alone already reaches the bid's trick promise, in which case take a card.
+**Partner or alone.** On little pepper or a bid of 5, take a card. On a bid of 1 to 4, bring partner along. (In the test run a bid of 5 was made 76% of the time alone with a card, against 69% with partner along.)
 
-**Discard.** The lowest card that is neither a trump nor an ace, taken from the shortest suit that has such a card. If every card is a trump or an ace, the lowest trump. At no trump there are no trumps, so it is the lowest card that is not an ace, from the shortest suit that has one.
+**Discard.** The lowest card that is neither a trump nor an ace, taken from the suit with the fewest cards in the hand, aces counted, that has such a card. If every card is a trump or an ace, the lowest trump. At no trump there are no trumps, so it is the lowest card that is not an ace, from the suit with the fewest cards that has one.
 
 **Hand-over rule.** The highest trump. With no trump in hand, or at no trump, the highest-ranking card, an ace before anything else; equal choices are settled in the order spades, hearts, diamonds, clubs.
 
 **Opinion.** "Yes" with the right bower; or the left bower and another trump; or the ace of trump and two more trumps; or, at no trump, an ace. "No" with no trump above the 10 and no ace (at no trump: no ace, and no king with another card of its suit). Otherwise "maybe".
 
-**Play or let them have it.** Not asked when clubs is trump. Let it go only when its own opinion is "no" and its partner's is not "yes". Never let it go when the bid value would win the game for the bidding side.
+**Play or let them have it.** Not asked when clubs is trump. Let it go when neither opinion is "yes" and at least one is "no". Never let it go when the bid value would win the game for the bidding side.
 
 **Playing a card.** "Lowest" means a card outside trump before a trump, then by rank.
 
@@ -600,7 +601,7 @@ These were the designer's wording or fill-ins, shown to the owner in a full play
 9. The oldest supported devices (section 3).
 10. The owner runs the ten-minute phone check in 11.2 on their own iPhone or iPad, because the builder has no iPhone.
 11. Extras beyond what was asked: the "This hand" panel, the hand-by-hand score sheet, the game speed setting, the stakes written under each choice, and confirmation before a pepper bid, a discard or a hand-over.
-12. The computer partner takes a card when the numbers say it is the better play. How often that happens is reported (7.5), because each time it does the human sits out a hand.
+12. The computer partner takes a card when the numbers say it is the better play. The test run of 7.3 found that this is usual on a bid of 5, so the human can expect to sit out roughly one hand in ten. How often it happens is reported (7.5), because each time it does the human sits out a hand.
 13. The approach, the tools, and the two kinds of computer player (sections 4, 7, 8).
 14. Everything listed as a non-goal in section 2.
 
