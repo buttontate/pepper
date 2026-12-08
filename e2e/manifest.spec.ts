@@ -45,7 +45,7 @@ test('the manifest has the name, relative addresses, standalone display and the 
   for (const icon of manifest.icons) expect(await pngSize(request, new URL(icon.src, address).href)).toBe(icon.sizes);
 });
 
-test('the page names an Apple touch icon, and the launch colour is the colour of the table (9.1)', async ({
+test('the page names an Apple touch icon, and the launch colour is the colour of the room (9.1)', async ({
   page,
   request,
 }) => {

@@ -13,6 +13,7 @@
   --them-glow: rgba(244, 114, 182, 0.45);
   --paper: #f8fafc;
   --ink: #0b1120;
+  --on-colour: #ffffff;
   --card-ink: #111111;
   --card-red: #c62828;
   --note-on-paper: #475569;
@@ -119,7 +120,6 @@ body {
   color: var(--ink);
   font-weight: 700;
 }
-.btn.ghost,
 .choice.ghost {
   border-color: var(--line-strong);
   background: transparent;
@@ -179,7 +179,8 @@ body {
 .home .suits .red {
   color: var(--suit-red-on-room);
 }
-.home .stack .btn {
+.home .stack .btn,
+.home .home-note-button {
   min-height: 52px;
 }
 .sheet {

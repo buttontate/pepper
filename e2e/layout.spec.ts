@@ -24,7 +24,7 @@ import {
   southMustFollow,
   southToLead,
 } from '../src/app/states.ts';
-import { humanStep, openWith, stopClock } from './helpers.ts';
+import { humanStep, openWith, stopClock, waiting } from './helpers.ts';
 import {
   expectCardsWhole,
   expectHandFaces,
@@ -177,16 +177,80 @@ test('a finished trick fits at every size: the winner was led and is a bower (6.
 
 // A wider typeface than this machine's must not squeeze the score: GitHub's Linux runner found that it did.
 // Verdana (Windows, Mac) and DejaVu Sans (Linux) are among the widest common sans-serif faces.
-test('a wide font squeezes nothing in the score strip at 320 by 450 (6.2, 11.1 item 8)', async ({ page }) => {
-  await openWith(page, southDecides(6, [103, -14]));
+const WIDE_FONT = "body { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }";
+const WIDE: [string, () => GameState][] = [
+  ['the score strip', () => southDecides(6, [103, -14])],
+  ['bidding with all eight buttons', allEight],
+  // A bid of 1 stands: the headline's number and every button below it.
+  [
+    'bidding to beat a bid of 1',
+    () => run(gameFromDeal({ hands: DEAL_A, dealer: 2, settings: { lowestBid: 1, noTrumpLead: 'left' } }), bid(3, 1)),
+  ],
+];
+for (const [name, game] of WIDE) {
+  test(`a wide font squeezes nothing at 320 by 450: ${name} (6.2, 11.1 item 8)`, async ({ page }) => {
+    await openWith(page, game());
+    // The state as prepared: the human has not yet acted, so the bid panel is what the test looks at.
+    if (name === 'the score strip') await humanStep(page);
+    else {
+      if ((await waiting(page)) === 'carry-on') await centre(page).getByRole('button', { name: 'Carry on' }).click();
+      await expect(page.getByTestId('bid-panel')).toBeVisible();
+    }
+    await page.setViewportSize({ width: 320, height: 450 });
+    await page.addStyleTag({ content: WIDE_FONT });
+    const label = `in a wide font at 320 by 450 in "${name}"`;
+    await expectNoScroll(page, label);
+    await expectNoOverlap(page, label);
+    await expectTapTargets(page, label);
+    await expectCardsWhole(page, label);
+  });
+}
+
+// West speaks first when South deals. A seat's name is one word: it must not break in the 52px side column ("Wes" / "t"),
+// in this machine's typeface or in a wide one. The page's clock is stopped, or West would call at once.
+for (const [name, css] of [
+  ['the usual font', ''],
+  ['a wide font', WIDE_FONT],
+] as const) {
+  test(`West to act keeps every seat name on one line at every size, in ${name} (6.2, Midnight)`, async ({ page }) => {
+    await page.clock.install();
+    await openWith(page, gameFromDeal({ hands: DEAL_A, dealer: 0 }));
+    await stopClock(page);
+    await expect(page.locator('.seat-1')).toHaveAttribute('data-turn', 'true');
+    if (css) await page.addStyleTag({ content: css });
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      const label = `with West to act in ${name} at ${width} by ${height}`;
+      const tall = await page.locator('.seat-name').evaluateAll((names) =>
+        names.flatMap((el) => {
+          const lines = el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight || '0');
+          return lines > 1.6 || Number.isNaN(lines)
+            ? [`${el.textContent}: ${el.getBoundingClientRect().height}px`]
+            : [];
+        }),
+      );
+      expect(tall, `a seat name on more than one line ${label}`).toEqual([]);
+      await expectNoScroll(page, label);
+      await expectNoOverlap(page, label);
+      await expectTapTargets(page, label);
+    }
+  });
+}
+
+// The trick's cards keep the face they had before Midnight: 0.9rem (14.4px) at 44 wide, in proportion at 56 wide.
+test('a trick card keeps its face size, 14.4px on a short screen and 18.3px on a tall one (6.6, Midnight)', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openWith(page, playCards(southToLead(), 'JC 10S 9S 9C'), '');
   await humanStep(page);
-  await page.setViewportSize({ width: 320, height: 450 });
-  await page.addStyleTag({ content: "body { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }" });
-  const label = 'in a wide font at 320 by 450';
-  await expectNoScroll(page, label);
-  await expectNoOverlap(page, label);
-  await expectTapTargets(page, label);
-  await expectCardsWhole(page, label);
+  await page.clock.pauseAt(Date.now() + 100);
+  const card = page.getByTestId('trick-area').locator('.card').first();
+  await page.setViewportSize({ width: 375, height: 550 });
+  await expect(card).toHaveCSS('font-size', '14.4px');
+  await page.setViewportSize({ width: 430, height: 800 });
+  const tall = await card.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(tall).toBeCloseTo((14.4 * 56) / 44, 1);
 });
 
 test('turning the phone during the discard keeps the choice (11.1 item 8, 11.2 item 5)', async ({ page }) => {

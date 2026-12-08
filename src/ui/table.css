@@ -124,7 +124,7 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-/* North and your own seat are wide: their glow and the dealer token need not be clipped. */
+/* North and your own seat are wide, so the dealer token's ring and anything else that reaches past them is not clipped. */
 .area-north .seat,
 .area-side .seat {
   overflow: visible;
@@ -172,9 +172,12 @@
   background: var(--team);
   color: var(--ink);
 }
+/* In the 52px side columns the pill is smaller and its name never breaks inside a word. */
 .area-west .seat[data-turn='true'] .seat-name,
 .area-east .seat[data-turn='true'] .seat-name {
-  padding: 0 4px;
+  padding: 0 2px;
+  font-size: 0.72rem;
+  overflow-wrap: normal;
 }
 .seat[data-turn='true'] .seat-name::before {
   content: '\25B8\FE0E ';
@@ -463,7 +466,13 @@
 .card.small {
   width: var(--tw);
   min-width: 0;
-  font-size: calc(var(--tw) / 44 * 0.9rem);
+  font-size: 0.9rem;
+}
+/* On a tall screen the card is 56 wide instead of 44, and its words grow in proportion. */
+@media (min-height: 700px) {
+  .card.small {
+    font-size: calc(0.9rem * 56 / 44);
+  }
 }
 .face {
   display: flex;
@@ -740,11 +749,6 @@
 }
 /* On your turn, when a bid stands: who bid, and the bid to beat as a large number in the bidder's team colour. */
 .high-bid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0 10px;
   margin: 0;
 }
 .hb-who {
@@ -755,6 +759,7 @@
   font-weight: 700;
 }
 .hb-num {
+  display: inline-block;
   color: var(--hb-team, var(--us));
   font-size: 2.6rem;
   font-weight: 800;
@@ -819,7 +824,7 @@
 /* The calls, by kind. Shape carries the meaning as well as colour: a wide plain Pass, number squares, and wide peppers with one or two chillies. */
 .choice[data-call] {
   border: 0;
-  color: #fff;
+  color: var(--on-colour);
 }
 .choice[data-call='pass'] {
   min-width: 76px;
@@ -903,7 +908,7 @@
 }
 .choice[data-decide='play'] {
   background: var(--number);
-  color: #fff;
+  color: var(--on-colour);
 }
 .choice[data-decide='let-go'] {
   background: var(--pass);
@@ -948,8 +953,8 @@
   cursor: pointer;
 }
 
-/* The narrowest phones: the pepper keys drop their chillies so that both stay on one row; Little and Big still tell them apart. */
-@media (max-width: 360px) {
+/* Narrow phones (383px and below): the pepper keys drop their chillies so that both stay on one row; Little and Big still tell them apart. */
+@media (max-width: 383px) {
   .choice[data-call='little']:not(.primary) .chili,
   .choice[data-call='big']:not(.primary) .chili {
     display: none;
@@ -970,17 +975,22 @@
 }
 /* A short upright phone: the name, notes and cards of a seat share a line, and the panel and hand are tighter, so the centre keeps its room. */
 @media (orientation: portrait) and (max-height: 500px) {
-  .area-north .seat,
-  .area-side .seat {
+  .area-north .seat {
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: center;
     align-items: center;
     column-gap: 8px;
   }
-  .area-north .backs,
-  .area-side .backs {
+  .area-north .backs {
     margin-top: 0;
+  }
+  /* The frame of a seat is thinner, and the centre keeps the room. */
+  .seat,
+  .area-north .seat,
+  .area-side .seat {
+    padding-top: 2px;
+    padding-bottom: 3px;
   }
   /* The cards are the smallest that can be tapped, 44 wide and so 61.6 high, keeping their shape. */
   .hand {
@@ -995,7 +1005,12 @@
   .panel-row {
     gap: 4px;
   }
+  /* Between the headline, the words and the rows of keys the gap is smaller still: a bid to beat, a wide font and eight keys must fit. */
+  .panel {
+    gap: 2px;
+  }
   .panel-text {
+    margin: 0;
     font-size: 0.8rem;
     line-height: 1.25;
   }
@@ -1077,5 +1092,17 @@
   }
   .game-over-line {
     font-size: 1rem;
+  }
+}
+/* The narrowest phones, last so that it beats the short screens' sizes: a bid to beat and two rows of keys still fit. */
+@media (max-width: 360px) {
+  .hb-num {
+    font-size: 1.15rem;
+  }
+  .panel-row {
+    row-gap: 2px;
+  }
+  .panel-text {
+    line-height: 1.15;
   }
 }
