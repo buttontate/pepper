@@ -53,6 +53,7 @@ export function harness(options: Options = {}) {
     },
   };
   const asks: Ask[] = [];
+  let cancelled = 0;
   const bots: Bots = {
     ask: (view, seed, turn) =>
       new Promise<Action>((resolve) => {
@@ -63,6 +64,7 @@ export function harness(options: Options = {}) {
     fellBack: () => flags.fellBack,
     // Answers every ask still waiting; answering a settled promise again does nothing.
     cancel: () => {
+      cancelled += 1;
       for (const a of asks) a.answer();
     },
   };
@@ -109,6 +111,8 @@ export function harness(options: Options = {}) {
     /** The game as it stands in storage. */
     saved: () => (JSON.parse(map.get(SAVE_KEY)!) as { game: GameState }).game,
     emitted: () => emitted,
+    /** How many times the controller told the computer players to answer what was waiting. */
+    cancels: () => cancelled,
     setHidden(hidden: boolean) {
       flags.hidden = hidden;
       for (const fn of watchers) fn();

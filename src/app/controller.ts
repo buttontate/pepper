@@ -98,6 +98,16 @@ export function createController(deps: ControllerDeps): Controller {
   let skipping = false;
   /** True from the tap on "Next hand" until the hand is dealt. */
   let dealing = false;
+  /** Identifies the one wait for the safe point 'deal' that may still deal; "New game" voids it. */
+  let dealWait: object | null = null;
+  let paused = false;
+  let waitingForTap = false;
+  /** When the page was hidden, by `deps.now()`; null while it is shown. */
+  let hiddenAt: number | null = null;
+  /** True while the safe point 'home' is pending; what the player asks for at Home waits until it settles. */
+  let homeWaiting = false;
+  let atHome: (() => void) | null = null;
+  let homeWait: object | null = null;
   const listeners = new Set<() => void>();
 
   // Home can say at once when the device refuses storage.
@@ -115,6 +125,21 @@ export function createController(deps: ControllerDeps): Controller {
       notice = loaded.notice;
       persist();
     }
+    if (game.hand.phase !== 'gameOver') waitingForTap = true;
+    if (deps.switchedAt === 'home') {
+      screen = 'home';
+      waitingForTap = false;
+    } else if (deps.switchedAt === 'deal' && loaded.kind === 'ok' && game.hand.phase === 'handEnd') {
+      // The deal "Next hand" was waiting for when the switch was made.
+      try {
+        game = applyAction(game, { type: 'continue' });
+        persist();
+        waitingForTap = false;
+      } catch {
+        // The saved game opens as it always does.
+      }
+    }
+    if (screen === 'table' && game.hand.phase !== 'gameOver') deps.onGameStarted?.();
   } else if (loaded.kind === 'discarded') {
     notice = loaded.notice;
     clearGame(deps.storage);
@@ -136,8 +161,8 @@ export function createController(deps: ControllerDeps): Controller {
       view: game === null ? null : viewFor(game, 0),
       canContinue: game !== null && game.hand.phase !== 'gameOver',
       prefs,
-      paused: false,
-      waitingForTap: false,
+      paused,
+      waitingForTap,
       thinking,
       cannotSave,
       botsFellBack: deps.bots.fellBack(),
@@ -151,12 +176,18 @@ export function createController(deps: ControllerDeps): Controller {
     for (const listener of [...listeners]) listener();
   }
 
-  /** Every change cancels the pending timer, publishes, and then sets the next timer (at most one at a time). */
-  function changed(): void {
+  /** Voids the pending timer and the waiting question; a question that is waiting is cancelled, not counted a miss. */
+  function stop(): void {
     if (timer !== null) deps.timers.clear(timer);
     timer = null;
     pendingAsk = null;
+    if (thinking !== null) deps.bots.cancel();
     thinking = null;
+  }
+
+  /** Every change cancels the pending timer, publishes, and then sets the next timer (at most one at a time). */
+  function changed(): void {
+    stop();
     publish();
     schedule();
   }
@@ -165,7 +196,7 @@ export function createController(deps: ControllerDeps): Controller {
     deps.pace === 'off' || skipping ? { bot: 0, trick: 0 } : PACE[prefs.speed];
 
   function schedule(): void {
-    if (game === null || screen !== 'table' || dealing) return;
+    if (game === null || screen !== 'table' || dealing || paused || waitingForTap || deps.isHidden()) return;
     const phase = game.hand.phase;
     if (phase === 'handEnd' || phase === 'gameOver') {
       skipping = false;
@@ -207,13 +238,12 @@ export function createController(deps: ControllerDeps): Controller {
     publish();
     void deps.bots.ask(viewFor(asked, seat), decisionSeed(asked, seat), asked.turn).then((answer) => {
       if (pendingAsk !== token || game !== asked) return;
+      pendingAsk = null;
+      thinking = null;
       if (step(asked, answer)) return;
       // A computer player can never stop the game: an answer the engine refuses is replaced (spec 8.2).
       const first = viewFor(asked, seat).legal[0];
-      if (first === undefined || !step(asked, first)) {
-        thinking = null;
-        publish();
-      }
+      if (first === undefined || !step(asked, first)) publish();
     });
   }
 
@@ -223,7 +253,7 @@ export function createController(deps: ControllerDeps): Controller {
   };
 
   function run(actions: Action[]): void {
-    if (game === null || screen !== 'table' || dealing) return;
+    if (game === null || screen !== 'table' || dealing || paused || waitingForTap) return;
     try {
       let next = game;
       for (const action of actions) {
@@ -238,7 +268,78 @@ export function createController(deps: ControllerDeps): Controller {
     changed();
   }
 
+  function startNewGame(): void {
+    const seed = deps.fixedSeed !== null && !fixedSeedUsed ? deps.fixedSeed : deps.randomSeed();
+    fixedSeedUsed = true;
+    game = dealNewGame({ seed, settings: prefs.settings, human: 0 });
+    screen = 'table';
+    notice = null;
+    skipping = false;
+    paused = false;
+    waitingForTap = false;
+    dealing = false;
+    dealWait = null;
+    persist();
+    changed();
+    deps.onGameStarted?.();
+  }
+
+  function startContinue(): void {
+    if (game === null) return;
+    screen = 'table';
+    paused = false;
+    changed();
+    if (game.hand.phase !== 'gameOver') deps.onGameStarted?.();
+  }
+
+  /** Waits for a hook as nextHand and Home do: a hook that throws, or whose promise fails, counts as settled. */
+  function whenSettled(where: 'home' | 'deal', then: () => void): void {
+    let settled: Promise<void>;
+    try {
+      settled = Promise.resolve(deps.atSafePoint?.(where));
+    } catch {
+      settled = Promise.resolve();
+    }
+    void settled.then(then, then);
+  }
+
+  /** Called each time Home is shown. */
+  function homeShown(): void {
+    if (deps.atSafePoint === undefined) return;
+    homeWaiting = true;
+    atHome = null;
+    const wait = {};
+    homeWait = wait;
+    whenSettled('home', () => {
+      if (homeWait !== wait) return;
+      homeWaiting = false;
+      const request = atHome;
+      atHome = null;
+      if (request !== null && screen === 'home') request();
+    });
+  }
+
+  /** At Home "New game" and "Continue game" wait for the safe point; anywhere else they act at once. */
+  function whenHomeAllows(request: () => void): void {
+    if (screen === 'home' && homeWaiting) atHome = request;
+    else request();
+  }
+
   schedule();
+  if (screen === 'home') homeShown();
+  deps.onVisibilityChange(() => {
+    if (deps.isHidden()) {
+      hiddenAt = deps.now();
+      changed();
+      return;
+    }
+    const absence = hiddenAt === null ? 0 : deps.now() - hiddenAt;
+    hiddenAt = null;
+    if (absence > LONG_ABSENCE_MS && screen === 'table' && game !== null && game.hand.phase !== 'gameOver') {
+      waitingForTap = true;
+    }
+    changed();
+  });
 
   return {
     getSnapshot: () => snapshot,
@@ -248,63 +349,64 @@ export function createController(deps: ControllerDeps): Controller {
         listeners.delete(listener);
       };
     },
-    newGame() {
-      const seed = deps.fixedSeed !== null && !fixedSeedUsed ? deps.fixedSeed : deps.randomSeed();
-      fixedSeedUsed = true;
-      game = dealNewGame({ seed, settings: prefs.settings, human: 0 });
-      screen = 'table';
-      notice = null;
-      skipping = false;
-      persist();
-      changed();
-    },
-    continueGame() {
-      if (game === null) return;
-      screen = 'table';
-      changed();
-    },
+    newGame: () => whenHomeAllows(startNewGame),
+    continueGame: () => whenHomeAllows(startContinue),
     act: (action) => run([action]),
     actAll: (actions) => run(actions),
     nextHand() {
-      if (game === null || screen !== 'table' || dealing || game.hand.phase !== 'handEnd') return;
-      const waiting = game;
-      const deal = (): void => {
-        dealing = false;
-        if (game === waiting) step(waiting, { type: 'continue' });
-        else changed();
-      };
+      if (game === null || screen !== 'table' || dealing || paused || game.hand.phase !== 'handEnd') return;
+      waitingForTap = false;
       if (deps.atSafePoint === undefined) {
-        step(waiting, { type: 'continue' });
+        step(game, { type: 'continue' });
         return;
       }
+      const wait = {};
+      dealWait = wait;
       dealing = true;
       changed();
-      let settled: Promise<void>;
-      try {
-        settled = Promise.resolve(deps.atSafePoint('deal'));
-      } catch {
-        settled = Promise.resolve(); // A hook that throws counts as settled; the deal goes on.
-      }
-      void settled.then(deal, deal);
+      whenSettled('deal', () => {
+        if (dealWait !== wait) return; // "New game" came first.
+        dealWait = null;
+        dealing = false;
+        // The rules may have changed meanwhile, which makes a new game object: deal from the one now held.
+        if (game !== null && screen === 'table' && game.hand.phase === 'handEnd') step(game, { type: 'continue' });
+        else changed();
+      });
     },
     skipToResult() {
-      if (game === null || screen !== 'table' || dealing) return;
+      if (game === null || screen !== 'table' || dealing || paused || waitingForTap) return;
       const phase = game.hand.phase;
       if (viewFor(game, 0).sittingOut !== 0 || phase === 'handEnd' || phase === 'gameOver') return;
       skipping = true;
       changed();
     },
-    carryOn() {},
-    pause() {},
-    resume() {},
+    carryOn() {
+      if (!waitingForTap && notice === null) return;
+      waitingForTap = false;
+      notice = null;
+      changed();
+    },
+    pause() {
+      if (paused) return;
+      paused = true;
+      changed();
+    },
+    resume() {
+      if (!paused) return;
+      paused = false;
+      changed();
+    },
     goHome() {
+      const wasAtHome = screen === 'home';
       screen = 'home';
+      paused = false;
       skipping = false;
       if (game !== null && game.hand.phase === 'gameOver') {
         game = null;
         clearGame(deps.storage);
       }
       changed();
+      if (!wasAtHome) homeShown();
     },
     setSettings(settings) {
       prefs = { ...prefs, settings };

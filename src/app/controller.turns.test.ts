@@ -131,6 +131,26 @@ describe('the controller: between hands', () => {
     fail!(new Error('no network'));
     await vi.advanceTimersByTimeAsync(0);
     expect(again.view().handNumber).toBe(2);
+    // A rule change while the deal waits makes a new game object; the hand is still dealt when the hook settles.
+    const changedRules = opened(playCards(southToLead(), LINE_4_2), { atSafePoint });
+    await vi.advanceTimersByTimeAsync(1500);
+    changedRules.controller.nextHand();
+    changedRules.controller.setSettings({ lowestBid: 1, noTrumpLead: 'bidder' });
+    release!();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(changedRules.view().handNumber).toBe(2);
+    // "New game" ends the wait: the new game runs and takes taps at once, and the old hook's end deals nothing.
+    const fresh = opened(playCards(southToLead(), LINE_4_2), { atSafePoint });
+    await vi.advanceTimersByTimeAsync(1500);
+    fresh.controller.nextHand();
+    const oldRelease = release!;
+    fresh.controller.newGame();
+    await vi.advanceTimersByTimeAsync(900);
+    expect(fresh.saved().turn).toBeGreaterThan(0);
+    oldRelease();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fresh.view()).toMatchObject({ handNumber: 1, phase: 'bidding' });
+    expect(fresh.saved().turn).toBeGreaterThan(0);
   });
   it('shows the game result after the last hand, and keeps it until the player leaves (6.4)', async () => {
     const h = lastTrickPlayed();
