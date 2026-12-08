@@ -36,6 +36,12 @@ function Announcer({ controller }: { controller: Controller }) {
 export function App({ controller, homeNotes }: { controller: Controller; homeNotes: ReactNode }) {
   const snap = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const [panel, setPanel] = useState<Panel>(null);
+  // Every new game starts a new round, so the table starts afresh: no draft, pick or confirmation carries over.
+  const [round, setRound] = useState(0);
+  const newGame = () => {
+    setRound((r) => r + 1);
+    controller.newGame();
+  };
   const close = () => setPanel(null);
 
   const open = panel !== null;
@@ -65,7 +71,7 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
 
   const startNewGame = () => {
     if (snap.canContinue) setPanel('newGame');
-    else controller.newGame();
+    else newGame();
   };
 
   const choose = (choice: MenuChoice) => {
@@ -76,7 +82,7 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
       if (snap.canContinue) setPanel('newGame');
       else {
         close();
-        controller.newGame();
+        newGame();
       }
     } else setPanel(choice);
   };
@@ -97,11 +103,13 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
       )}
       {snap.screen === 'table' && snap.view !== null && (
         <Table
+          key={round}
           snap={snap}
           controller={controller}
           covered={panel !== null}
           onMenu={() => setPanel('menu')}
           onScoreSheet={() => setPanel('scoreSheet')}
+          onNewGame={newGame}
         />
       )}
       {panel === 'newGame' && snap.view !== null && (
@@ -109,7 +117,7 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
           view={snap.view}
           onConfirm={() => {
             close();
-            controller.newGame();
+            newGame();
           }}
           onClose={close}
         />

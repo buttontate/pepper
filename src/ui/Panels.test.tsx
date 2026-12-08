@@ -11,6 +11,8 @@ const buttons = () =>
     .getAllByRole('button')
     .map((b) => b.textContent);
 const tap = (name: string | RegExp) => fireEvent.click(centre().getByRole('button', { name }));
+const chooseInDialog = (name: string) =>
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
 const handCodes = () =>
   within(screen.getByTestId('hand'))
     .getAllByRole('button')
@@ -54,6 +56,12 @@ describe('bidding (6.3 step 2)', () => {
     );
     tap('Bid big pepper');
     expect(fake.sent()).toEqual([['act', bid(0, 7)]]);
+    // The pepper confirmation is still open here (the fake does not move the game on); a new game closes it.
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    chooseInDialog('New game');
+    chooseInDialog('Start a new game');
+    fake.set({ view: viewFor(firstToSpeak(), 0) });
+    expect(buttons()).toHaveLength(6);
   });
   it('has no Pass for the forced dealer, and says why', () => {
     renderTable(forcedDealer());
@@ -79,6 +87,12 @@ describe("the bidder's declaration (6.3 step 3)", () => {
     tap(/^Spades/);
     expect(handCodes()).toEqual(['JS', 'JC', 'AS', 'KS', 'AH', '9D']);
     expect(fake.sent()).toEqual([]);
+    // A new game starts with a fresh draft: the old choice of spades is gone.
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    chooseInDialog('New game');
+    chooseInDialog('Start a new game');
+    fake.set({ view: viewFor(southMustDeclare(), 0) });
+    expect(buttons()).toEqual(['Spades ♠︎', 'Hearts ♥︎', 'Diamonds ♦︎', 'Clubs ♣︎they must play', 'No trumpWest leads']);
   });
   it('sends trump and partner together, and nothing before that', () => {
     const fake = renderTable(southMustDeclare());

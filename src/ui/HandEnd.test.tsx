@@ -1,8 +1,8 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { viewFor } from '../engine/index.ts';
 import { LINE_4_2, playCards } from '../engine/testkit.ts';
-import { gameWon, handScored, midTrick, southSitsOut, southToLead } from '../app/states.ts';
+import { gameWon, handScored, midTrick, southMustFollow, southSitsOut, southToLead } from '../app/states.ts';
 import { renderTable } from './testkit.tsx';
 
 const centre = () => within(screen.getByTestId('centre'));
@@ -48,6 +48,11 @@ describe('sitting out (6.3 step 6)', () => {
     expect(screen.getByTestId('seat-0')).toHaveTextContent('sitting out');
     fireEvent.click(screen.getByRole('button', { name: 'Skip to result' }));
     expect(fake.sent()).toEqual([['skipToResult']]);
+    // Waiting for a tap: one press carries on, then skips.
+    cleanup();
+    const waiting = renderTable(southSitsOut(), { waitingForTap: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Skip to result' }));
+    expect(waiting.sent()).toEqual([['carryOn'], ['skipToResult']]);
   });
 });
 
@@ -58,6 +63,10 @@ describe('picking a game up again (6.5)', () => {
     expect(screen.getByTestId('prompt')).toHaveTextContent('Tap to carry on.');
     fireEvent.click(screen.getByTestId('hand').querySelector('[data-card="JS"]')!);
     expect(fake.sent()).toEqual([['carryOn']]);
+    // A tap only carries on, so no card looks playable while the app waits for one.
+    cleanup();
+    renderTable(southMustFollow(), { waitingForTap: true });
+    expect(screen.getByTestId('hand').querySelector('[data-card="AH"]')).toHaveAttribute('data-state', 'idle');
   });
 });
 

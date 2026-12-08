@@ -216,6 +216,13 @@ describe('the controller: opening after a switch to a new version (9.3)', () => 
     expect(h.snap()).toMatchObject({ screen: 'table', waitingForTap: false });
     await vi.advanceTimersByTimeAsync(900);
     expect(h.asks).toHaveLength(1);
+    // A redealt save opened at Home leaves no stale notice behind once the game is continued.
+    const broken = structuredClone(midTrick());
+    broken.hand.hands[1]!.pop();
+    const redealt = harness({ game: broken, switchedAt: 'home', hold: true });
+    expect(redealt.snap()).toMatchObject({ screen: 'home', notice: NOTICE_REDEALT });
+    redealt.controller.continueGame();
+    expect(redealt.snap().notice).toBeNull();
   });
   it('deals the next hand at once after a switch made between hands, with no tap to carry on', async () => {
     const h = harness({ game: handScored(), switchedAt: 'deal', hold: true });

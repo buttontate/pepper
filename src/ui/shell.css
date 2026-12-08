@@ -87,6 +87,8 @@ body {
   font-weight: 700;
 }
 .btn[aria-pressed='true'] {
+  background: #fff;
+  color: #0b5d3b;
   text-decoration: underline;
   font-weight: 700;
 }
@@ -133,4 +135,32 @@ body {
   padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* The score sheet and the scoring table in How to play: full width, with the figures kept in line. */
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.sheet-table th,
+.sheet-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+  text-align: left;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-table thead th {
+  border-bottom-width: 2px;
+}
+.sheet-table th[scope='row'] {
+  font-weight: 700;
+}
+.lines {
+  margin: 0;
+  padding-left: 1.6em;
+}
+.lines li {
+  padding: 2px 0;
 }

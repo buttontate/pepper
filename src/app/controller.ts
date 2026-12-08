@@ -288,6 +288,7 @@ export function createController(deps: ControllerDeps): Controller {
     if (game === null) return;
     screen = 'table';
     paused = false;
+    if (!waitingForTap) notice = null;
     changed();
     if (game.hand.phase !== 'gameOver') deps.onGameStarted?.();
   }

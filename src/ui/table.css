@@ -193,8 +193,12 @@
   border-width: 3px;
   transform: translateY(-8px);
 }
+/* A grey face, not opacity: red text stays at 4.5 to 1 or more (spec 6.7). #a31515 on #cfcfcf is about 5.0; #111 on #cfcfcf about 12. */
 .card[data-state='dimmed'] {
-  opacity: 0.45;
+  background: #cfcfcf;
+}
+.card[data-state='dimmed'] .face[data-red='true'] {
+  color: #a31515;
 }
 .card[data-wins='true'] {
   border-width: 3px;

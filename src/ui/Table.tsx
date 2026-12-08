@@ -38,6 +38,7 @@ export interface TableProps {
   covered: boolean;
   onMenu(): void;
   onScoreSheet(): void;
+  onNewGame(): void;
 }
 
 /** Where each seat's card lies in the trick: the human below, North above, West left, East right. */
@@ -101,7 +102,7 @@ function TrickArea({ view }: { view: SeatView }) {
   );
 }
 
-export function Table({ snap, controller, covered, onMenu, onScoreSheet }: TableProps) {
+export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGame }: TableProps) {
   const view = snap.view as SeatView;
   // The reason a card was refused belongs to the view it was tapped in: a new view clears it.
   const [refused, setRefused] = useState<{ view: SeatView; card: Card } | null>(null);
@@ -126,6 +127,8 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
   const playFor = (card: Card) => view.legal.find((a) => a.type === 'play' && a.card === card);
 
   const stateOf = (card: Card): CardState => {
+    // A tap only carries a picked-up game on, so no card promises to play.
+    if (snap.waitingForTap) return 'idle';
     if (choosing) return 'choosable';
     if (!myTurnToPlay) return 'idle';
     return playFor(card) === undefined ? 'dimmed' : 'playable';
@@ -172,12 +175,7 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
     panel = <CarryOnPanel view={view} notice={snap.notice} onCarryOn={() => controller.carryOn()} />;
   } else if (view.phase === 'gameOver') {
     panel = (
-      <GameOverPanel
-        view={view}
-        onNewGame={() => controller.newGame()}
-        onScoreSheet={onScoreSheet}
-        onHome={() => controller.goHome()}
-      />
+      <GameOverPanel view={view} onNewGame={onNewGame} onScoreSheet={onScoreSheet} onHome={() => controller.goHome()} />
     );
   } else if (view.phase === 'handEnd') panel = <ResultPanel view={view} onNext={() => controller.nextHand()} />;
   else if (mine && view.phase === 'bidding') panel = <BidPanel view={view} onCall={(a) => controller.act(a)} />;
@@ -219,7 +217,16 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
         </p>
         {sitsOutUnfinished ? (
           <div className="hand" data-testid="hand" data-region="hand">
-            <button type="button" className="btn" onClick={() => controller.skipToResult()}>
+            <button
+              type="button"
+              className="btn"
+              onClick={(event) => {
+                // One press does both: carry on a picked-up game, then skip.
+                event.stopPropagation();
+                if (snap.waitingForTap) controller.carryOn();
+                controller.skipToResult();
+              }}
+            >
               {LABELS.skipToResult}
             </button>
           </div>
