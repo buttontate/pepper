@@ -211,7 +211,7 @@ body {
   overscroll-behavior: contain;
 }
 
-/* The score sheet and the scoring table in How to play: full width, with the figures kept in line. */
+/* Every table in a sheet: full width, a strong rule under the heads, figures kept in line. */
 .sheet-table {
   width: 100%;
   border-collapse: collapse;
@@ -219,17 +219,48 @@ body {
 }
 .sheet-table th,
 .sheet-table td {
-  padding: 4px 6px;
+  padding: 8px 6px;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
   font-variant-numeric: tabular-nums;
 }
 .sheet-table thead th {
-  border-bottom-width: 2px;
+  border-bottom: 2px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .sheet-table th[scope='row'] {
   font-weight: 700;
+}
+/* The score sheet's five columns: figures never wrap, the result is quieter, Us and Them wear their colours. */
+.score-sheet td:nth-child(n + 4) {
+  white-space: nowrap;
+}
+.score-sheet td:nth-child(3) {
+  color: var(--muted);
+}
+.score-sheet thead th.th-us {
+  color: var(--us);
+}
+.score-sheet thead th.th-them {
+  color: var(--them);
+}
+.sheet-score {
+  margin: 0 0 12px;
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.sheet-body h3 {
+  margin: 20px 0 8px;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.sheet-body h3:first-child {
+  margin-top: 0;
 }
 .lines {
   margin: 0;

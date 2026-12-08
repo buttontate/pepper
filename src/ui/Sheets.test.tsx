@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { gameWon, handScored, midTrick, southToLead } from '../app/states.ts';
+import { scoreLine } from '../app/words.ts';
 import { DEFAULT_PREFS } from '../app/storage.ts';
 import { renderTable } from './testkit.tsx';
 
@@ -82,6 +83,21 @@ describe('Score sheet (6.1)', () => {
       .getAllByRole('row')
       .map((row) => row.textContent);
     expect(rows).toEqual(['HandBidResultUsThem', '1You bid 4 in spadesmade18 (+4)11 (+2)']);
+  });
+  it('Midnight: the total is coloured by team and its table is the score-sheet table', () => {
+    renderTable(handScored([14, 9]));
+    const sheet = open('Score sheet');
+    const total = sheet.querySelector('.sheet-score');
+    expect(total).toHaveTextContent(scoreLine([18, 11]));
+    expect(total?.querySelector('.score-us')).not.toBeNull();
+    expect(total?.querySelector('.score-them')).not.toBeNull();
+    expect(sheet.querySelector('table')).toHaveClass('sheet-table', 'score-sheet');
+    expect(sheet.querySelector('th.th-us')).toHaveTextContent('Us');
+    expect(sheet.querySelector('th.th-them')).toHaveTextContent('Them');
+  });
+  it('Midnight: the scoring table in How to play is not the score-sheet table', () => {
+    renderTable(midTrick());
+    expect(open('How to play').querySelector('table')).not.toHaveClass('score-sheet');
   });
   it('opens from the game-over panel (6.1 item 4)', () => {
     renderTable(gameWon(), { canContinue: false });

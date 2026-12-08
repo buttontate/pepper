@@ -4,6 +4,7 @@ import type { Settings } from '../engine/index.ts';
 import type { SeatView } from '../engine/index.ts';
 import { RULES, SCORING_HEAD, SCORING_ROWS } from '../app/rules.ts';
 import type { Speed } from '../app/storage.ts';
+import { ScoreSpans } from './ScoreSpans.tsx';
 import {
   abandonLine,
   differentRulesLine,
@@ -12,7 +13,6 @@ import {
   LABELS,
   SAFARI_LIMITS,
   SCORE_SHEET_HEAD,
-  scoreLine,
   scoreSheetRow,
   SETTING_LABELS,
   settingsLine,
@@ -117,17 +117,21 @@ export function ThisHandSheet({ view, onClose }: { view: SeatView; onClose(): vo
 export function ScoreSheet({ view, onClose }: { view: SeatView; onClose(): void }) {
   return (
     <Sheet title={LABELS.scoreSheet} onClose={onClose}>
-      <p>
-        <strong>{scoreLine(view.scores)}</strong>
+      <p className="sheet-score">
+        <ScoreSpans scores={view.scores} />
       </p>
       {view.history.length === 0 ? (
         <p>{LABELS.noHandsYet}</p>
       ) : (
-        <table className="sheet-table">
+        <table className="sheet-table score-sheet">
           <thead>
             <tr>
               {SCORE_SHEET_HEAD.map((head) => (
-                <th key={head} scope="col">
+                <th
+                  key={head}
+                  scope="col"
+                  className={head === 'Us' ? 'th-us' : head === 'Them' ? 'th-them' : undefined}
+                >
                   {head}
                 </th>
               ))}
