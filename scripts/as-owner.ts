@@ -2,7 +2,6 @@
 // one account, so every `gh` command and every `git push` from this repository is tied to OWNER here,
 // and fails closed when that account has no sign-in.
 import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 
 export const OWNER = 'buttontate';
 
@@ -77,7 +76,7 @@ const realRun: Run = (command, args, options = {}) => {
   return { status: done.status ?? 1, stdout: done.stdout ?? '' };
 };
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   const [verb, ...rest] = process.argv.slice(2);
   if (verb === 'gh' && rest.length > 0) process.exitCode = ghAsOwner(rest, realRun);
   else if (verb === 'git-setup' && rest.length === 0) process.exitCode = gitAsOwner(realRun);

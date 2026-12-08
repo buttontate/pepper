@@ -1,7 +1,6 @@
 // The deploy gate (spec section 10): refuse to deploy unless the committed evaluation report
 // was made from the current engine and computer-player code and every gate passed.
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import { sourceHash } from './source-hash.ts';
 
 export type Verdict = { ok: true } | { ok: false; reason: string };
@@ -43,7 +42,7 @@ export function checkReport(reportText: string | null, currentHash: string): Ver
   return { ok: true };
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   const path = process.argv[2] ?? 'evaluation/report.json';
   let text: string | null;
   try {
