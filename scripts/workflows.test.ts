@@ -12,7 +12,6 @@ interface Job {
   needs?: string | string[];
   if?: string;
   permissions?: Record<string, string>;
-  container?: string;
   environment?: { name: string };
   strategy?: { 'fail-fast': boolean; matrix: { k: number[] } };
   steps: Step[];
@@ -23,7 +22,7 @@ interface Workflow {
   jobs: Record<string, Job>;
 }
 
-const FILES = ['check-and-deploy.yml', 'evaluate.yml', 'old-browsers.yml'];
+const FILES = ['check-and-deploy.yml', 'evaluate.yml'];
 /** The only actions a workflow may use, each at the major version listed in Global Constraints. */
 const ACTIONS = [
   'actions/checkout@v7',
@@ -121,14 +120,5 @@ describe('the workflows', () => {
         'node eval/cli.ts merge eval-results --compare evaluation/report.json',
       ]),
     ).toBe(true);
-  });
-
-  it('loads the built app in the old engines, inside the image that still has them, only when asked (11.1 item 9)', () => {
-    const wf = load('old-browsers.yml');
-    expect(Object.keys(wf.on)).toEqual(['workflow_dispatch']);
-    expect(inOrder(wf.jobs.build, ['npm ci', 'npm run build', 'actions/upload-artifact@v7'])).toBe(true);
-    expect(wf.jobs.smoke?.needs).toBe('build');
-    expect(wf.jobs.smoke?.container).toBe('mcr.microsoft.com/playwright:v1.19.2-focal');
-    expect(inOrder(wf.jobs.smoke, ['actions/download-artifact@v8', 'npm ci', 'node smoke.mjs ../dist'])).toBe(true);
   });
 });

@@ -1,9 +1,0 @@
-{
-  "name": "pepper-old-browsers",
-  "private": true,
-  "type": "module",
-  "description": "Loads the built app in Chromium 100 and WebKit 15.4, the engines of release 1.19.2 of Playwright.",
-  "devDependencies": {
-    "playwright": "1.19.2"
-  }
-}
