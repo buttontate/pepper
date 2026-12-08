@@ -1,5 +1,5 @@
 import type { Bid } from './bids.ts';
-import type { Card } from './cards.ts';
+import type { Card, Trump } from './cards.ts';
 import { dealHands, nextBelow, rngFromSeed } from './rng.ts';
 import type { Action, GameState, HandState, Seat, Settings } from './types.ts';
 
@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: Settings = { lowestBid: 3, noTrumpLead: 'left' };
 export class IllegalActionError extends Error {}
 
 const left = (seat: Seat): Seat => ((seat + 1) % 4) as Seat;
+const partnerOf = (seat: Seat): Seat => ((seat + 2) % 4) as Seat;
 
 export function freshHand(number: number, dealer: Seat, settings: Settings, hands: Card[][]): HandState {
   return {
@@ -68,9 +69,29 @@ export function legalActions(state: GameState): Action[] {
       for (let b = from; b <= 7; b++) out.push({ type: 'bid', seat, bid: b as Bid });
       return out;
     }
+    case 'trump':
+      if (seat === null) return [];
+      return ([0, 1, 2, 3, 4] as Trump[]).map((trump) => ({ type: 'trump', seat, trump }));
+    case 'partner':
+      if (seat === null) return [];
+      return [
+        { type: 'partner', seat, mode: 'together' },
+        { type: 'partner', seat, mode: 'card' },
+      ];
+    case 'discard':
+      if (seat === null) return [];
+      return [...(h.hands[seat] as Card[])].sort((a, b) => a - b).map((card) => ({ type: 'discard', seat, card }));
+    case 'handover':
+      if (seat === null) return [];
+      return [...(h.hands[seat] as Card[])].sort((a, b) => a - b).map((card) => ({ type: 'handover', seat, card }));
     default:
       return [];
   }
+}
+
+/** Where every declaration ends. Who gives the opinion, and the start of play, come in Task 7. */
+function afterDeclaration(h: HandState): void {
+  h.phase = h.trump === 3 ? 'play' : 'opinion';
 }
 
 function sameAction(a: Action, b: Action): boolean {
@@ -87,7 +108,7 @@ export function applyAction(state: GameState, action: Action): GameState {
   if (!legalActions(state).some((a) => sameAction(a, action))) {
     throw new IllegalActionError(`Illegal action ${JSON.stringify(action)} in phase ${state.hand.phase}`);
   }
-  const h: HandState = { ...state.hand, calls: [...state.hand.calls] };
+  const h: HandState = { ...state.hand, calls: [...state.hand.calls], hands: state.hand.hands.map((c) => [...c]) };
   switch (action.type) {
     case 'pass':
     case 'bid': {
@@ -102,6 +123,48 @@ export function applyAction(state: GameState, action: Action): GameState {
         h.phase = 'trump';
         h.toAct = h.bidder;
       } else h.toAct = left(seat);
+      break;
+    }
+    case 'trump': {
+      h.trump = action.trump;
+      if (h.bid === 7) {
+        const p = partnerOf(action.seat);
+        h.mode = 'alone';
+        h.sittingOut = p;
+        h.setAside = [...(h.hands[p] as Card[])].sort((a, b) => a - b);
+        h.hands[p] = [];
+        afterDeclaration(h);
+      } else {
+        h.phase = 'partner';
+        h.toAct = action.seat;
+      }
+      break;
+    }
+    case 'partner': {
+      h.mode = action.mode;
+      if (action.mode === 'together') afterDeclaration(h);
+      else {
+        h.phase = 'discard';
+        h.toAct = action.seat;
+      }
+      break;
+    }
+    case 'discard': {
+      h.hands[action.seat] = (h.hands[action.seat] as Card[]).filter((c) => c !== action.card);
+      h.discard = action.card;
+      h.phase = 'handover';
+      h.toAct = partnerOf(action.seat);
+      break;
+    }
+    case 'handover': {
+      const p = action.seat;
+      const bidder = partnerOf(p);
+      h.setAside = (h.hands[p] as Card[]).filter((c) => c !== action.card).sort((a, b) => a - b);
+      h.hands[p] = [];
+      h.hands[bidder] = [...(h.hands[bidder] as Card[]), action.card].sort((a, b) => a - b);
+      h.handedOver = action.card;
+      h.sittingOut = p;
+      afterDeclaration(h);
       break;
     }
     default:

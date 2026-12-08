@@ -1,7 +1,8 @@
 import type { Bid } from './bids.ts';
 import { parseCard, parseCards, type Card, type Trump } from './cards.ts';
 import { applyAction } from './game.ts';
-import type { Action, GameState, Opinion, Seat } from './types.ts';
+import { gameFromDeal } from './setup.ts';
+import type { Action, GameState, Opinion, Seat, Settings } from './types.ts';
 
 export const SEED = '000102030405060708090a0b0c0d0e0f';
 
@@ -38,3 +39,19 @@ export const DEAL_A: Card[][] = [
   parseCards('9S JH 10H 9H QD JD'), // North
   parseCards('AC KC QC 10C 9C 10D'), // East
 ];
+
+/** Deal A with East dealing; South bids, the others pass, South names the trump. */
+export function southBids(
+  level: Bid,
+  t: Trump,
+  opts?: { settings?: Settings; human?: Seat | null; scores?: [number, number] },
+): GameState {
+  return run(
+    gameFromDeal({ hands: DEAL_A, dealer: 3, ...opts }),
+    bid(0, level),
+    pass(1),
+    pass(2),
+    pass(3),
+    trump(0, t),
+  );
+}
