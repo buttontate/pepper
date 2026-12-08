@@ -41,6 +41,7 @@ export function Hand({ cards, trump, stateOf, selected, fromPartner, onTap }: Ha
             data-card={cardCode(card)}
             data-state={state}
             data-selected={card === selected}
+            aria-pressed={state === 'choosable' ? card === selected : undefined}
             aria-disabled={state === 'dimmed' || state === 'idle'}
             onClick={() => onTap(card)}
           >

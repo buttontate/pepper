@@ -209,3 +209,50 @@
     grid-template-columns: 52px minmax(0, 1fr) 52px 300px;
   }
 }
+
+/* The centre before the first lead: a column of text and large buttons, never scrolling. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  min-width: 0;
+}
+.panel-text {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.choice {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 2px solid #fff;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.choice.primary {
+  background: #fff;
+  color: #0b5d3b;
+  font-weight: 700;
+}
+.choice .note {
+  font-size: 0.75rem;
+}
+.card[data-state='choosable'] {
+  cursor: pointer;
+}

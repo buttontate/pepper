@@ -19,6 +19,8 @@ import {
   whyNotPlayable,
 } from '../app/words.ts';
 import { CardFace, Hand, type CardState } from './Card.tsx';
+import { draftActions, startDraft, type Draft } from './draft.ts';
+import { BidPanel, DeclarePanel, DecidePanel, HandOverPanel, StoryPanel } from './Panels.tsx';
 
 export interface TableProps {
   snap: Snapshot;
@@ -93,20 +95,63 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
   const view = snap.view as SeatView;
   // The reason a card was refused belongs to the view it was tapped in: a new view clears it.
   const [refused, setRefused] = useState<{ view: SeatView; card: Card } | null>(null);
+  const [draftState, setDraftState] = useState<Draft>(() => startDraft(view));
+  // A draft belongs to one hand: a new hand starts a new one (adjusted during render, not in an effect).
+  let draft = draftState;
+  if (draftState.hand !== view.handNumber) {
+    draft = startDraft(view);
+    setDraftState(draft);
+  }
+  const [handedOver, setHandedOver] = useState<{ hand: number; card: Card } | null>(null);
+  const mine = view.toAct === view.seat;
+  const declaring =
+    mine &&
+    view.bidder === view.seat &&
+    (view.phase === 'trump' || view.phase === 'partner' || view.phase === 'discard');
+  const discarding = declaring && draft.step === 'discard';
+  const handingOver = mine && view.phase === 'handover';
+  const picked = handedOver !== null && handedOver.hand === view.handNumber ? handedOver.card : null;
+  const choosing = discarding || handingOver;
   const myTurnToPlay = view.phase === 'play' && view.toAct === view.seat;
   const playFor = (card: Card) => view.legal.find((a) => a.type === 'play' && a.card === card);
 
   const stateOf = (card: Card): CardState => {
+    if (choosing) return 'choosable';
     if (!myTurnToPlay) return 'idle';
     return playFor(card) === undefined ? 'dimmed' : 'playable';
   };
   const onTap = (card: Card) => {
+    if (discarding) {
+      setDraftState({ ...draft, discard: card });
+      return;
+    }
+    if (handingOver) {
+      setHandedOver({ hand: view.handNumber, card });
+      return;
+    }
     const action = myTurnToPlay ? playFor(card) : undefined;
     if (action !== undefined) controller.act(action);
     else if (view.phase === 'play') setRefused({ view, card });
   };
   const prompt = refused !== null && refused.view === view ? whyNotPlayable(view, refused.card) : promptLine(view);
   const showTrick = view.phase === 'play' || view.phase === 'trickEnd';
+  const sendDeclaration = (final: Draft = draft) => {
+    const actions = draftActions(view, final);
+    if (actions !== null) controller.actAll(actions);
+  };
+  const sendHandOver = () => {
+    const action = view.legal.find((a) => a.type === 'handover' && a.card === picked);
+    if (action !== undefined) controller.act(action);
+  };
+  const beforeLead = ['bidding', 'trump', 'partner', 'discard', 'handover', 'opinion', 'decision'].includes(view.phase);
+  const handTrump = declaring ? (draft.trump ?? view.trump) : view.trump;
+  let panel = null;
+  if (mine && view.phase === 'bidding') panel = <BidPanel view={view} onCall={(a) => controller.act(a)} />;
+  else if (declaring) {
+    panel = <DeclarePanel view={view} draft={draft} onDraft={setDraftState} onConfirm={sendDeclaration} />;
+  } else if (handingOver) panel = <HandOverPanel card={picked} onConfirm={sendHandOver} />;
+  else if (mine && view.phase === 'decision') panel = <DecidePanel view={view} onDecide={(a) => controller.act(a)} />;
+  else if (beforeLead) panel = <StoryPanel view={view} />;
 
   return (
     <div className="table" data-testid="table" data-phase={view.phase} data-covered={covered}>
@@ -128,6 +173,7 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
       </div>
       <div className="centre" data-testid="centre" data-region="centre">
         {showTrick && <TrickArea view={view} />}
+        {!showTrick && panel}
       </div>
       <div className="area-east">
         <SeatBlock view={view} seat={3} />
@@ -138,10 +184,10 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
           {trumpLine(view)}
         </p>
         <Hand
-          cards={sortHand(view.hand, view.trump)}
-          trump={view.trump}
+          cards={sortHand(view.hand, handTrump)}
+          trump={handTrump}
           stateOf={stateOf}
-          selected={null}
+          selected={discarding ? draft.discard : handingOver ? picked : null}
           fromPartner={view.bidder === 0 ? view.handedOver : null}
           onTap={onTap}
         />
