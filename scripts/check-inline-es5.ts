@@ -16,7 +16,7 @@ let failed = 0;
 for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
   const attributes = (match[1] ?? '').trim();
   // Module scripts and scripts with a src are other files' business: the build checks those.
-  if (/\btype\s*=\s*["']?module\b/i.test(attributes) || /\bsrc\s*=/i.test(attributes)) continue;
+  if (/(?:^|\s)type\s*=\s*["']?module\b/i.test(attributes) || /(?:^|\s)src\s*=/i.test(attributes)) continue;
   found += 1;
   const name = `inline script ${found}${attributes === '' ? '' : ` (${attributes})`}`;
   try {
