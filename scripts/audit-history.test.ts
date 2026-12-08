@@ -2,10 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { OWNER } from './as-owner.ts';
-import { findProblems, machineStrings, readLog, type Commit } from './audit-history.ts';
+import { findInBytes, findProblems, machineStrings, readLog, type Commit } from './audit-history.ts';
 
 // Addresses and paths are put together here, so that this file itself holds none.
 const at = (name: string, host: string) => `${name}@${host}`;
+const BS = String.fromCharCode(92);
+/** A quoted file name, as git writes one with a special character in it. */
+const odd = `"a/we${BS}tird.bin" "b/we${BS}tird.bin"`;
 const ME = `${OWNER} <${at(`123+${OWNER}`, 'users.noreply.github.com')}>`;
 const commit = (over: Partial<Commit> = {}): Commit => ({
   id: 'abcdef0'.padEnd(40, '1'),
@@ -14,7 +17,8 @@ const commit = (over: Partial<Commit> = {}): Commit => ({
   text: 'Add the engine\n+const x = 1;\n',
   ...over,
 });
-const whats = (commits: Commit[], forbidden: string[] = []) => findProblems(commits, forbidden).map((p) => p.what);
+const whats = (commits: Commit[], forbidden: string[] = [], words: string[] = []) =>
+  findProblems(commits, forbidden, words).map((p) => p.what);
 
 describe('the audit of the history before it becomes public (spec section 10)', () => {
   it('passes commits by the owner that hold nothing private', () => {
@@ -72,6 +76,14 @@ describe('the audit of the history before it becomes public (spec section 10)', 
     for (const path of paths)
       expect(whats([commit({ text: `+see ${path}\n` })]), path).toEqual(["a path on somebody's machine"]);
     expect(whats([commit({ lockLines: `+see ${paths[0]}\n` })])).toEqual(["a path on somebody's machine"]);
+    // Lower case, the Git Bash form at the end of a line, and the WSL form.
+    const more = [
+      ['c:', 'users', 'pat', 'x'].join('/'),
+      ['', 'c', 'Users', 'pat'].join('/'),
+      ['', 'mnt', 'c', 'Users', 'pat'].join('/'),
+    ];
+    for (const path of more)
+      expect(whats([commit({ text: `+see ${path}\n` })]), path).toEqual(["a path on somebody's machine"]);
   });
 
   it("finds the names and addresses taken from this machine, in any case, and never the owner's own name", () => {
@@ -86,6 +98,17 @@ describe('the audit of the history before it becomes public (spec section 10)', 
     expect(whats([commit({ lockLines: '+signed in as OTHER-account\n' })], forbidden)).toEqual([
       'a name, address or folder taken from this machine',
     ]);
+    // A file or folder name in a patch header is checked too.
+    expect(whats([commit({ text: 'diff --git a/other-account/x b/other-account/x\n' })], forbidden)).toEqual([
+      'a name, address or folder taken from this machine',
+    ]);
+    // A word is matched whole, in any case. Words of under four letters and the owner's name are left out.
+    const words = ['Robin', 'ab', OWNER];
+    expect(whats([commit({ text: '+signed robin\n' })], [], words)).toEqual([
+      'a name, address or folder taken from this machine',
+    ]);
+    expect(whats([commit({ text: '+robinson, a_robin\n' })], [], words)).toEqual([]);
+    expect(whats([commit({ text: `+${OWNER} about\n` })], [], words)).toEqual([]);
   });
 
   it('collects those names from the git identities, the other GitHub CLI accounts and the home folder', () => {
@@ -107,7 +130,15 @@ describe('the audit of the history before it becomes public (spec section 10)', 
   });
 
   it('reads each commit from git log: the message whole, then only the lines a patch added or removed, with lock files apart', () => {
-    const message = ['Add the thing', '', '- a bullet', ''].join('\n');
+    // The message holds a line that looks like a file header, then an address: both stay in the message.
+    const message = [
+      'Add the thing',
+      '',
+      '- a bullet',
+      'diff --git a/x b/package-lock.json',
+      `Mail ${at('pat', 'example.org')}`,
+      '',
+    ].join('\n');
     const patch =
       [
         'diff --git a/src/a.ts b/src/a.ts',
@@ -119,25 +150,90 @@ describe('the audit of the history before it becomes public (spec section 10)', 
         '-old',
         '+new',
         '--- not a header',
-        '\\ No newline at end of file',
+        `${BS} No newline at end of file`,
         'diff --git a/package-lock.json b/package-lock.json',
         'index 3333333..4444444 100644',
         '--- a/package-lock.json',
         '+++ b/package-lock.json',
         '@@ -5 +5 @@',
         '+  "lock": 1',
+        'diff --git a/my-package-lock.json b/my-package-lock.json',
+        'index 3333333..4444444 100644',
+        '--- a/my-package-lock.json',
+        '+++ b/my-package-lock.json',
+        '@@ -1 +1 @@',
+        '+mine',
+        'diff --git a/img.png b/img.png',
+        'index 5555555..6666666 100644',
+        'Binary files a/img.png and b/img.png differ',
+        'diff --git a/old.png b/old.png',
+        'deleted file mode 100644',
+        'index 5555555..0000000',
+        'Binary files a/old.png and /dev/null differ',
+        `diff --git ${odd}`,
+        'new file mode 100644',
+        `Binary files /dev/null and "b/we${BS}tird.bin" differ`,
       ].join('\n') + '\n';
     const first = 'a'.repeat(40);
     const second = 'b'.repeat(40);
-    const output = ['', first, ME, ME, message + '\n' + patch, second, ME, ME, 'Second\n'].join('\0');
+    const output = ['', first, ME, ME, message, patch, second, ME, ME, 'Second\n', ''].join('\0');
     const commits = readLog(output);
     expect(commits.map((c) => [c.id, c.author, c.committer])).toEqual([
       [first, ME, ME],
       [second, ME, ME],
     ]);
-    expect(commits[0]?.text).toBe('Add the thing\n\n- a bullet\n-old\n+new\n--- not a header\n');
+    expect(commits[0]?.text).toBe(
+      [
+        'Add the thing',
+        '',
+        '- a bullet',
+        'diff --git a/x b/package-lock.json',
+        `Mail ${at('pat', 'example.org')}`,
+        'diff --git a/src/a.ts b/src/a.ts',
+        '-old',
+        '+new',
+        '--- not a header',
+        'diff --git a/package-lock.json b/package-lock.json',
+        'diff --git a/my-package-lock.json b/my-package-lock.json',
+        '+mine',
+        'diff --git a/img.png b/img.png',
+        'diff --git a/old.png b/old.png',
+        `diff --git ${odd}`,
+        '',
+      ].join('\n'),
+    );
     expect(commits[0]?.lockLines).toBe('+  "lock": 1\n');
+    expect(commits[0]?.binaries).toEqual(['img.png']);
+    expect(commits[0]?.unreadable).toEqual([odd]);
+    expect(whats([commits[0]!])).toEqual(['an email address', 'a file the audit could not read']);
     expect(commits[1]?.text).toBe('Second\n');
     expect(commits[1]?.lockLines).toBeUndefined();
+    expect(commits[1]?.binaries).toBeUndefined();
+  });
+
+  it('reads the bytes of a binary file as text, with the NUL characters removed', () => {
+    const noise = Buffer.from([0, 1, 2, 255, 254, 0, 7, 0]);
+    const line = (text: string) => Buffer.from(`${text}\n`, 'latin1');
+    const bytes = Buffer.concat([
+      noise,
+      line(`mail ${at('pat', 'example.org')}`),
+      noise,
+      line(`see ${['C:', 'Users', 'pat'].join(BS)}`),
+      Buffer.from(`${at('lee', 'example.org')}\r`, 'utf16le'),
+      line(`Co-Authored-By: Claude X <${at('noreply', 'anthropic.com')}>`),
+    ]);
+    const found = findInBytes('abcdef0'.padEnd(40, '1'), 'img.png', bytes, []);
+    expect(found.map((p) => p.what)).toEqual([
+      'an email address',
+      "a path on somebody's machine",
+      'an email address',
+      'an email address',
+    ]);
+    expect(found.every((p) => p.commit === 'abcdef0' && p.where.startsWith('img.png: '))).toBe(true);
+    expect(findInBytes('abcdef0', 'a.ico', Buffer.concat([noise, line('plain ' + 'text'), noise]), [])).toEqual([]);
+    const named = Buffer.concat([noise, line('the Other-Account and robin'), noise]);
+    expect(findInBytes('abcdef0', 'a.ico', named, ['other-account'], ['Robin']).map((p) => p.what)).toEqual([
+      'a name, address or folder taken from this machine',
+    ]);
   });
 });
