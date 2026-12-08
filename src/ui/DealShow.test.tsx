@@ -12,6 +12,8 @@ const southDeals = () => gameFromDeal({ hands: DEAL_A, dealer: 0 });
 const handCards = () => within(screen.getByTestId('hand')).getAllByRole('button');
 const layer = () => screen.queryByTestId('deal-layer');
 const arriving = () => document.querySelectorAll('[data-dealing]');
+const turnSignals = () =>
+  [...document.querySelectorAll('[data-turn="true"]')].map((el) => el.getAttribute('data-testid'));
 
 describe('the deal, shown at the table (6.3 step 1)', () => {
   it('draws the pack and 24 flying cards, hidden from speech, while the deal is shown (6.3 step 1)', () => {
@@ -62,6 +64,15 @@ describe('the deal, shown at the table (6.3 step 1)', () => {
     expect(handCards().map((card) => card.style.length)).toEqual(Array(6).fill(0));
     expect(screen.getByTestId('bid-panel')).toBeVisible();
     expect(screen.getByTestId('prompt')).toHaveTextContent('Your call.');
+  });
+  it.each([
+    ['the human', firstToSpeak, 'seat-0'],
+    ['West', southDeals, 'seat-1'],
+  ])('marks no turn while the deal is shown, and %s to call once it ends (6.3 step 1, 6.2)', (_who, game, seat) => {
+    const fake = renderTable(game(), DEALING);
+    expect(turnSignals()).toEqual([]);
+    fake.set({ showingDeal: null });
+    expect(turnSignals()).toEqual([seat]);
   });
   it('ignores a deal meant for another hand, and one while a tap is awaited', () => {
     const fake = renderTable(firstToSpeak(), { showingDeal: { hand: 2, ms: 1500 } });

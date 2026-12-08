@@ -23,7 +23,7 @@ import {
 } from '../app/words.ts';
 import { CardFace, Hand, type CardState } from './Card.tsx';
 import { DealShow } from './DealShow.tsx';
-import { cssVars, dealTimeline } from './dealTimeline.ts';
+import { cssVars, dealTimeline, type DealTimeline } from './dealTimeline.ts';
 import { draftActions, startDraft, type Draft } from './draft.ts';
 import {
   BidPanel,
@@ -48,17 +48,21 @@ export interface TableProps {
 /** Where each seat's card lies in the trick: the human below, North above, West left, East right. */
 const SPOTS = ['spot-south', 'spot-west', 'spot-north', 'spot-east'];
 
-/** `lands`: while a deal is shown, when each of the seat's cards lands, so that its backs fill up (6.3 step 1). */
-function SeatBlock({ view, seat, lands }: { view: SeatView; seat: Seat; lands: number[] | null }) {
+/**
+ * `deal`: the deal being shown, if any (6.3 step 1). While it plays nobody's turn is marked, since nobody may act yet,
+ * and the seat's backs fill up as its cards land.
+ */
+function SeatBlock({ view, seat, deal }: { view: SeatView; seat: Seat; deal: DealTimeline | null }) {
   const notes = seatNotes(view, seat);
   const said = seatSpeech(view, seat);
   const held = view.cardCounts[seat] ?? 0;
+  const lands = deal?.lands[seat];
   return (
     <div
       className={`seat seat-${seat}`}
       data-testid={`seat-${seat}`}
       data-region="seat"
-      data-turn={view.toAct === seat}
+      data-turn={deal === null && view.toAct === seat}
     >
       <span className="seat-name">{seatLabel(seat)}</span>
       {notes.map((note) => (
@@ -234,20 +238,20 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
         </button>
       </div>
       <div className="area-north">
-        <SeatBlock view={view} seat={2} lands={deal?.lands[2] ?? null} />
+        <SeatBlock view={view} seat={2} deal={deal} />
       </div>
       <div className="area-west">
-        <SeatBlock view={view} seat={1} lands={deal?.lands[1] ?? null} />
+        <SeatBlock view={view} seat={1} deal={deal} />
       </div>
       <div className="centre" data-testid="centre" data-region="centre">
         {showTrick && <TrickArea view={view} />}
         {!showTrick && panel}
       </div>
       <div className="area-east">
-        <SeatBlock view={view} seat={3} lands={deal?.lands[3] ?? null} />
+        <SeatBlock view={view} seat={3} deal={deal} />
       </div>
       <div className="area-side">
-        <SeatBlock view={view} seat={0} lands={null} />
+        <SeatBlock view={view} seat={0} deal={deal} />
         <p className="trump-line" data-testid="trump-line" data-region="trump">
           {trumpLine(view)}
         </p>
