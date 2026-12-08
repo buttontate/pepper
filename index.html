@@ -8,9 +8,71 @@
     <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <title>Pepper</title>
+    <style>
+      /* The two plain lines. In the page, not in the app's stylesheet, which an old browser may never load. They are
+         fixed to the top because the app's body cannot scroll; white with dark text, whatever the stylesheet says. */
+      #too-old,
+      #no-js {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        margin: 0;
+        padding: 16px;
+        background: #fff;
+        color: #1a1a1a;
+        font: 16px/1.4 sans-serif;
+        z-index: 10;
+      }
+      #too-old {
+        display: none;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <p id="too-old">
+      This browser is too old to play Pepper. Please update it, or open this page in a current version of Chrome, Edge,
+      Firefox or Safari.
+    </p>
+    <noscript><p id="no-js">Pepper needs JavaScript. Please turn it on and reload this page.</p></noscript>
+    <script>
+      // The gate for the oldest supported browsers (spec section 3). A classic script in ES5, so that every browser
+      // can run it. It runs while the page is being read, before the module script below.
+      // Keep in step with .browserslistrc and with build.target in vite.config.ts.
+      (function () {
+        var ok = false;
+        try {
+          ok =
+            typeof Array.prototype.at === 'function' && // Chrome 92, Safari 15.4, Firefox 90
+            typeof Object.hasOwn === 'function' && // Chrome 93, Safari 15.4, Firefox 92
+            typeof Array.prototype.findLast === 'function' && // Chrome 97, Safari 15.4, Firefox 104
+            typeof structuredClone === 'function' && // Chrome 98, Safari 15.4, Firefox 94
+            typeof AbortSignal === 'function' &&
+            typeof AbortSignal.prototype.throwIfAborted === 'function'; // Chrome 100, Safari 15.4, Firefox 97
+        } catch (e) {
+          ok = false;
+        }
+        function showTooOld() {
+          window.__tooOld = true;
+          var line = document.getElementById('too-old');
+          if (line) line.style.display = 'block';
+        }
+        if (!ok) showTooOld();
+        // The backstop: the app's script could not be read, or failed before its first screen was up.
+        // A file that fails to load (a picture, the stylesheet) does not come this way.
+        window.addEventListener('error', function () {
+          if (!window.__appStarted) showTooOld();
+        });
+        window.addEventListener('unhandledrejection', function () {
+          if (!window.__appStarted) showTooOld();
+        });
+      })();
+    </script>
+    <script nomodule>
+      // A browser without module scripts never runs the app at all.
+      document.getElementById('too-old').style.display = 'block';
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
