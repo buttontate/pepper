@@ -1,5 +1,6 @@
 import { cardCode, suitOf, type Card, type Trump } from '../engine/index.ts';
 import { FROM_NORTH_MARK, SUIT_SYMBOLS, bowerMark, cardName, fromNorthName, rankLabel } from '../app/words.ts';
+import { cssVars } from './dealTimeline.ts';
 
 export type CardState = 'playable' | 'choosable' | 'dimmed' | 'idle';
 
@@ -17,22 +18,33 @@ export function CardFace({ card, trump }: { card: Card; trump: Trump | null }) {
   );
 }
 
+/** A new hand's deal, as the human's cards see it: when each lands, in the order dealt, and when all six turn over. */
+export interface HandDeal {
+  lands: number[];
+  turnOver: number;
+  turnFor: number;
+}
+
 export interface HandProps {
   cards: Card[];
   trump: Trump | null;
   stateOf(card: Card): CardState;
   selected: Card | null;
   fromPartner: Card | null;
+  /** While the deal is shown (6.3 step 1): the k-th card dealt lands face down in the k-th place from the left. */
+  dealing: HandDeal | null;
   onTap(card: Card): void;
 }
 
-export function Hand({ cards, trump, stateOf, selected, fromPartner, onTap }: HandProps) {
+export function Hand({ cards, trump, stateOf, selected, fromPartner, dealing, onTap }: HandProps) {
   return (
     <div className="hand" data-testid="hand" data-region="hand">
-      {cards.map((card) => {
+      {cards.map((card, k) => {
         const state = stateOf(card);
         const fromNorth = card === fromPartner;
         const name = cardName(card, trump);
+        const lands = dealing?.lands[k];
+        const arriving = dealing !== null && lands !== undefined;
         return (
           <button
             key={card}
@@ -41,6 +53,12 @@ export function Hand({ cards, trump, stateOf, selected, fromPartner, onTap }: Ha
             data-card={cardCode(card)}
             data-state={state}
             data-selected={card === selected}
+            data-dealing={arriving ? true : undefined}
+            style={
+              arriving
+                ? cssVars({ lands, 'turn-over': dealing.turnOver, 'turn-for': dealing.turnFor }, 'ms')
+                : undefined
+            }
             aria-pressed={state === 'choosable' ? card === selected : undefined}
             aria-disabled={state === 'dimmed' || state === 'idle'}
             onClick={() => onTap(card)}

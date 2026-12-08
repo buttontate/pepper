@@ -15,6 +15,7 @@ import {
   bowerMark,
   callText,
   cardName,
+  dealsLine,
   decideOptions,
   decisionSaid,
   opinionLine,
@@ -306,5 +307,13 @@ describe('the lines on the table (6.2)', () => {
     expect(promptLine(viewFor(westLed, 0))).toBe('Your turn. West led hearts.');
     const won = run(table(), play(0, 'JC'), play(1, '10S'), play(2, '9S'), play(3, '9C'));
     expect(promptLine(viewFor(won, 0))).toBe('You won the trick.');
+  });
+  it('says who deals while the deal is shown (6.3 step 1)', () => {
+    expect([1, 2, 3, 0].map((s) => dealsLine(s as 0))).toEqual([
+      'West deals.',
+      'North deals.',
+      'East deals.',
+      'You deal.',
+    ]);
   });
 });

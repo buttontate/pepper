@@ -10,6 +10,7 @@ import {
   TAP_TO_CARRY_ON,
   WINS_WORD,
   cardsHeld,
+  dealsLine,
   promptLine,
   scoreLine,
   seatLabel,
@@ -21,6 +22,8 @@ import {
   whyNotPlayable,
 } from '../app/words.ts';
 import { CardFace, Hand, type CardState } from './Card.tsx';
+import { DealShow } from './DealShow.tsx';
+import { cssVars, dealTimeline } from './dealTimeline.ts';
 import { draftActions, startDraft, type Draft } from './draft.ts';
 import {
   BidPanel,
@@ -45,7 +48,8 @@ export interface TableProps {
 /** Where each seat's card lies in the trick: the human below, North above, West left, East right. */
 const SPOTS = ['spot-south', 'spot-west', 'spot-north', 'spot-east'];
 
-function SeatBlock({ view, seat }: { view: SeatView; seat: Seat }) {
+/** `lands`: while a deal is shown, when each of the seat's cards lands, so that its backs fill up (6.3 step 1). */
+function SeatBlock({ view, seat, lands }: { view: SeatView; seat: Seat; lands: number[] | null }) {
   const notes = seatNotes(view, seat);
   const said = seatSpeech(view, seat);
   const held = view.cardCounts[seat] ?? 0;
@@ -69,9 +73,17 @@ function SeatBlock({ view, seat }: { view: SeatView; seat: Seat }) {
       )}
       {seat !== 0 && (
         <span className="backs" role="img" aria-label={cardsHeld(held)}>
-          {Array.from({ length: held }, (_, i) => (
-            <span key={i} className="back" />
-          ))}
+          {Array.from({ length: held }, (_, i) => {
+            const at = lands?.[i];
+            return (
+              <span
+                key={i}
+                className="back"
+                data-dealing={at === undefined ? undefined : true}
+                style={at === undefined ? undefined : cssVars({ lands: at }, 'ms')}
+              />
+            );
+          })}
         </span>
       )}
     </div>
@@ -154,15 +166,30 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
     if (action !== undefined) controller.act(action);
     else if (view.phase === 'play') setRefused({ view, card });
   };
-  const prompt = snap.waitingForTap
-    ? TAP_TO_CARRY_ON
-    : refused !== null && refused.view === view
-      ? whyNotPlayable(view, refused.card)
-      : promptLine(view);
-  // A tap anywhere on the table, except the strip and the panel's own button, carries a picked-up game on.
+  // The deal of this hand, while the controller shows it (6.3 step 1); never over a picked-up game awaiting a tap.
+  const showing = snap.showingDeal;
+  const deal =
+    showing !== null && showing.hand === view.handNumber && !snap.waitingForTap
+      ? dealTimeline(view.dealer, showing.ms)
+      : null;
+  const prompt =
+    deal !== null
+      ? dealsLine(view.dealer)
+      : snap.waitingForTap
+        ? TAP_TO_CARRY_ON
+        : refused !== null && refused.view === view
+          ? whyNotPlayable(view, refused.card)
+          : promptLine(view);
+  // A tap anywhere on the table, except the strip, ends a deal being shown; except the strip and the panel's own
+  // button, it carries a picked-up game on.
   const onTableTap = (event: MouseEvent) => {
+    const target = event.target as Element;
+    if (deal !== null) {
+      if (target.closest('.strip') === null) controller.endDeal();
+      return;
+    }
     if (!snap.waitingForTap) return;
-    if ((event.target as Element).closest('.strip, [data-testid="carry-on"]') !== null) return;
+    if (target.closest('.strip, [data-testid="carry-on"]') !== null) return;
     controller.carryOn();
   };
   const sitsOutUnfinished = view.sittingOut === view.seat && view.phase !== 'handEnd' && view.phase !== 'gameOver';
@@ -178,7 +205,9 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
   const beforeLead = ['bidding', 'trump', 'partner', 'discard', 'handover', 'opinion', 'decision'].includes(view.phase);
   const handTrump = declaring ? (draft.trump ?? view.trump) : view.trump;
   let panel = null;
-  if (snap.waitingForTap) {
+  if (deal !== null) {
+    // The centre shows the deal, not a panel, even when the first call is the human's (6.3 step 1).
+  } else if (snap.waitingForTap) {
     panel = <CarryOnPanel view={view} notice={snap.notice} onCarryOn={() => controller.carryOn()} />;
   } else if (view.phase === 'gameOver') {
     panel = (
@@ -205,20 +234,20 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
         </button>
       </div>
       <div className="area-north">
-        <SeatBlock view={view} seat={2} />
+        <SeatBlock view={view} seat={2} lands={deal?.lands[2] ?? null} />
       </div>
       <div className="area-west">
-        <SeatBlock view={view} seat={1} />
+        <SeatBlock view={view} seat={1} lands={deal?.lands[1] ?? null} />
       </div>
       <div className="centre" data-testid="centre" data-region="centre">
         {showTrick && <TrickArea view={view} />}
         {!showTrick && panel}
       </div>
       <div className="area-east">
-        <SeatBlock view={view} seat={3} />
+        <SeatBlock view={view} seat={3} lands={deal?.lands[3] ?? null} />
       </div>
       <div className="area-side">
-        <SeatBlock view={view} seat={0} />
+        <SeatBlock view={view} seat={0} lands={null} />
         <p className="trump-line" data-testid="trump-line" data-region="trump">
           {trumpLine(view)}
         </p>
@@ -244,6 +273,9 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
             stateOf={stateOf}
             selected={discarding ? draft.discard : handingOver ? picked : null}
             fromPartner={view.bidder === 0 ? view.handedOver : null}
+            dealing={
+              deal === null ? null : { lands: deal.lands[0] ?? [], turnOver: deal.turnOver, turnFor: deal.turnFor }
+            }
             onTap={onTap}
           />
         )}
@@ -251,6 +283,7 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
           {prompt}
         </p>
       </div>
+      {deal !== null && showing !== null && <DealShow key={view.handNumber} dealer={view.dealer} ms={showing.ms} />}
     </div>
   );
 }

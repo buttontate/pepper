@@ -525,3 +525,5 @@ export function trickCardName(seat: Seat, card: Card, trump: Trump | null, led: 
 /** The small mark on the card North handed over, and the words added to its spoken name. */
 export const FROM_NORTH_MARK = 'N';
 export const fromNorthName = (name: string): string => `${name}, from North`;
+/** The prompt line while a new hand's deal is shown (6.3 step 1). */
+export const dealsLine = (dealer: Seat): string => `${doing(dealer, 'deal', 'deals')}.`;

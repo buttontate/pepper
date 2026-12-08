@@ -1,5 +1,7 @@
 /* Upright: strip, North, then West | centre | East, then the human's own block. */
 .table {
+  /* The deal of a new hand is drawn over the table (6.3 step 1). */
+  position: relative;
   display: grid;
   height: 100%;
   box-sizing: border-box;
@@ -241,10 +243,164 @@
 .card[data-wins='true'] {
   border-width: 3px;
 }
-/* The only movement in the app, and only for people who have not asked for less (spec 6.6). */
+/*
+ * The deal of a new hand, drawn over the table (6.3 step 1): the pack at the dealer and the cards in the air. The layer
+ * takes no tap and cannot scroll the page, and the sheets, which come after the table, paint over it. The pack and the
+ * cards are hidden here and shown only by the movement below, so that under reduced motion nothing of the deal shows.
+ */
+.deal-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.deal-pack,
+.deal-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  opacity: 0;
+}
+.deal-pack {
+  transform: translate(var(--pack-x), var(--pack-y));
+}
+.deal-half,
+.deal-card {
+  box-sizing: border-box;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: #1e7f56;
+}
+/* Each half of the pack shows the edges of the cards below its top one. */
+.deal-half {
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    1px 1px 0 #0b5d3b,
+    2px 2px 0 #fff,
+    3px 3px 0 #0b5d3b,
+    4px 4px 0 #fff;
+}
+/* A card in the air is moved by its top left corner, so that it can grow or shrink to the place it lands on. */
+.deal-card {
+  transform-origin: 0 0;
+}
+/*
+ * Movement, only for people who have not asked for less (spec 6.5, 6.6): a card rising when it may be played, and the
+ * deal of a new hand (6.3 step 1). The deal's times are custom properties set by the table from dealTimeline.ts, all
+ * counted from the deal's start. What arrives fills backwards: before its time it is hidden or face down, and after it
+ * it is the ordinary card. A deal cut short takes its marks with it, which leaves the ordinary table at once.
+ */
 @media (prefers-reduced-motion: no-preference) {
   .card {
     transition: transform 120ms ease-out;
+  }
+  /* The pack shows until its last card leaves, and is riffled once: its two halves part and close. */
+  .deal-pack {
+    animation-name: deal-shown;
+    animation-duration: var(--pack-for);
+  }
+  .deal-half {
+    animation-duration: var(--shuffle-for);
+    animation-timing-function: ease-in-out;
+  }
+  .deal-half:first-child {
+    animation-name: deal-riffle-left;
+  }
+  .deal-half:last-child {
+    animation-name: deal-riffle-right;
+  }
+  /* Each card leaves the pack at its time and slides to its place, taking its size. It is gone as it lands. */
+  .deal-card {
+    animation-name: deal-fly;
+    animation-duration: var(--flies);
+    animation-delay: var(--leaves);
+    animation-timing-function: ease-out;
+  }
+  /* The backs at a seat fill up as the cards land. */
+  .back[data-dealing='true'] {
+    animation-name: deal-arrive;
+    animation-duration: 1ms;
+    animation-delay: var(--lands);
+    animation-fill-mode: backwards;
+  }
+  /* The human's six land face down in their places, and turn over together once all six are in. */
+  .card[data-dealing='true'] {
+    animation-name: deal-arrive, deal-turn;
+    animation-duration: 1ms, var(--turn-for);
+    animation-delay: var(--lands), var(--turn-over);
+    animation-fill-mode: backwards;
+  }
+  .card[data-dealing='true']::after {
+    position: absolute;
+    inset: -1px;
+    border: 1px solid #fff;
+    border-radius: 6px;
+    background: #1e7f56;
+    content: '';
+    opacity: 0;
+    animation-name: deal-face-down;
+    animation-duration: var(--turn-for);
+    animation-delay: var(--turn-over);
+    animation-fill-mode: backwards;
+  }
+  @keyframes deal-shown {
+    from,
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes deal-riffle-left {
+    50% {
+      transform: translateX(-60%) rotate(-12deg);
+    }
+  }
+  @keyframes deal-riffle-right {
+    50% {
+      transform: translateX(60%) rotate(12deg);
+    }
+  }
+  @keyframes deal-fly {
+    from {
+      opacity: 1;
+      transform: translate(var(--pack-x), var(--pack-y));
+    }
+    to {
+      opacity: 1;
+      transform: translate(var(--to-x), var(--to-y)) scale(var(--to-sx), var(--to-sy));
+    }
+  }
+  @keyframes deal-arrive {
+    from,
+    to {
+      opacity: 0;
+    }
+  }
+  /* Edge on at the half-way point, when the back gives way to the face. */
+  @keyframes deal-turn {
+    from {
+      transform: none;
+      animation-timing-function: ease-in;
+    }
+    50% {
+      transform: scaleX(0);
+      animation-timing-function: ease-out;
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes deal-face-down {
+    from {
+      opacity: 1;
+      animation-timing-function: step-end;
+    }
+    50%,
+    to {
+      opacity: 0;
+    }
   }
 }
 /* A phone on its side: the table on the left, the human's own block in a column on the right. */
