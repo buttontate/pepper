@@ -1,7 +1,8 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Controller } from '../app/controller.ts';
 import type { SeatView } from '../engine/index.ts';
 import { happened } from '../app/words.ts';
+import { createBackStack, type BackStack } from './backStack.ts';
 import { Home } from './Home.tsx';
 import {
   HowToPlaySheet,
@@ -42,6 +43,25 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
     if (open) controller.pause();
     else controller.resume();
   }, [controller, open]);
+
+  // The back gesture closes the open panel, and otherwise returns Home. Nothing is discarded: the game is saved.
+  const onBack = useEffectEvent(() => {
+    if (panel !== null) setPanel(null);
+    else controller.goHome();
+  });
+  const backStack = useRef<BackStack | null>(null);
+  useEffect(() => {
+    const stack = createBackStack(window, () => onBack());
+    backStack.current = stack;
+    return () => {
+      stack.dispose();
+      backStack.current = null;
+    };
+  }, []);
+  const depth = snap.screen === 'table' ? (open ? 2 : 1) : 0;
+  useEffect(() => {
+    backStack.current?.setDepth(depth);
+  }, [depth]);
 
   const startNewGame = () => {
     if (snap.canContinue) setPanel('newGame');
