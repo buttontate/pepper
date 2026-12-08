@@ -58,7 +58,7 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
       backStack.current = null;
     };
   }, []);
-  const depth = snap.screen === 'table' ? (open ? 2 : 1) : 0;
+  const depth = (snap.screen === 'table' ? 1 : 0) + (open ? 1 : 0);
   useEffect(() => {
     backStack.current?.setDepth(depth);
   }, [depth]);

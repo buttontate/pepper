@@ -14,6 +14,11 @@ test('the back gesture closes a panel, then returns Home, and discards nothing (
   await expect(page.getByTestId('table')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Continue game' })).toBeVisible();
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Continue game' })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('pepper:save'))).toContain('"v":1');
   await page.getByRole('button', { name: 'Continue game' }).click();
   await expect(page.getByTestId('table')).toBeVisible();
