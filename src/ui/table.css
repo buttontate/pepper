@@ -75,6 +75,42 @@
 .seat[data-turn='true'] .seat-name::before {
   content: '\25B8\FE0E ';
 }
+/* What a seat said in the talk: a speech bubble, set apart from the seat's notes, its tail toward the table. */
+.speech {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 4px 0 8px;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: #fff;
+  color: #0b5d3b;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.speech::after {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  border: 7px solid transparent;
+  border-top-color: #fff;
+  border-bottom: 0;
+  content: '';
+  transform: translateX(-50%);
+}
+/* The side columns are narrow: a smaller, plainer bubble, so that a word such as "nothing" stays whole. */
+.area-west .speech,
+.area-east .speech {
+  padding: 2px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+.area-west .speech q,
+.area-east .speech q {
+  quotes: none;
+}
 .backs {
   display: flex;
   flex-wrap: wrap;

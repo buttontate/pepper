@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { type GameState } from '../engine/index.ts';
 import { decide, discard, handover, opinion, partner, play, playCards, run, trump } from '../engine/testkit.ts';
-import { midTrick, southMustDeclare, southMustFollow, southToLead } from '../app/states.ts';
+import { midTrick, southDecidedToLead, southMustDeclare, southMustFollow, southToLead } from '../app/states.ts';
 import { renderTable } from './testkit.tsx';
 
 const cards = () => within(screen.getByTestId('hand')).getAllByRole('button');
@@ -59,6 +59,25 @@ describe('the hand (6.2)', () => {
     renderTable(playCards(southTookACard(), 'JC'));
     expect(card('9S')).toHaveAccessibleName('9 of spades, from North');
     expect(card('9S')).toHaveTextContent('N');
+  });
+});
+
+describe('the talk at the seats (5.8 rule 6, the owner 2026-12-08)', () => {
+  /** The quotations at South, West, North and East, in that order. */
+  const quoted = () =>
+    [0, 1, 2, 3].map((seat) => [...screen.getByTestId(`seat-${seat}`).querySelectorAll('q')].map((q) => q.textContent));
+  it("shows the other team's opinion and decision as quotations at their seats", () => {
+    renderTable(southToLead());
+    expect(quoted()).toEqual([[], ['Maybe'], [], ["We'll play"]]);
+  });
+  it("shows the partner's opinion and the human's own decision the same way", () => {
+    renderTable(southDecidedToLead());
+    expect(turnSignals()).toEqual(['seat-0']);
+    expect(quoted()).toEqual([["We'll play"], [], ['Maybe'], []]);
+  });
+  it('shows no quotation once the first card is led', () => {
+    renderTable(midTrick());
+    expect(quoted()).toEqual([[], [], [], []]);
   });
 });
 

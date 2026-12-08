@@ -1,6 +1,6 @@
 // Prepared games for the unit, component and browser tests. All are built from Deal A of the engine's test kit:
 // South (the human) holds JS JC AS KS AH 9D.
-import { gameFromDeal, type Bid, type GameState, type Settings } from '../engine/index.ts';
+import { NO_TRUMP, gameFromDeal, type Bid, type GameState, type Settings } from '../engine/index.ts';
 import {
   CONTINUE,
   DEAL_A,
@@ -43,6 +43,22 @@ export const southDecides = (level: Bid = 4, scores?: [number, number]): GameSta
     trump(1, 1),
     partner(1, 'together'),
     opinion(2, 'maybe'),
+  );
+/**
+ * Deal A with North dealing: East bid 4 at no trump with West along, North said maybe and South chose to play.
+ * South, on the bidder's left, leads: North's words and South's own stay on the table while South chooses.
+ */
+export const southDecidedToLead = (): GameState =>
+  run(
+    gameFromDeal({ hands: DEAL_A, dealer: 2 }),
+    bid(3, 4),
+    pass(0),
+    pass(1),
+    pass(2),
+    trump(3, NO_TRUMP),
+    partner(3, 'together'),
+    opinion(2, 'maybe'),
+    decide(0, true),
   );
 /** South chose to play; West led the king of hearts, North and East played, and South must follow with the ace. */
 export const southMustFollow = (): GameState =>

@@ -14,6 +14,7 @@ import {
   scoreLine,
   seatLabel,
   seatNotes,
+  seatSpeech,
   trickCardName,
   trickSeats,
   trumpLine,
@@ -46,6 +47,7 @@ const SPOTS = ['spot-south', 'spot-west', 'spot-north', 'spot-east'];
 
 function SeatBlock({ view, seat }: { view: SeatView; seat: Seat }) {
   const notes = seatNotes(view, seat);
+  const said = seatSpeech(view, seat);
   const held = view.cardCounts[seat] ?? 0;
   return (
     <div
@@ -60,6 +62,11 @@ function SeatBlock({ view, seat }: { view: SeatView; seat: Seat }) {
           {note}
         </span>
       ))}
+      {said !== null && (
+        <span className="speech">
+          <q>{said}</q>
+        </span>
+      )}
       {seat !== 0 && (
         <span className="backs" role="img" aria-label={cardsHeld(held)}>
           {Array.from({ length: held }, (_, i) => (

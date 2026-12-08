@@ -1,7 +1,15 @@
 // Spec 11.1 item 8: seven sizes, each checked in each state, with three assertions.
 import { expect, test, type Page } from '@playwright/test';
 import type { GameState } from '../src/engine/index.ts';
-import { firstToSpeak, handScored, southDecides, southMustDeclare, southMustFollow } from '../src/app/states.ts';
+import {
+  firstToSpeak,
+  handScored,
+  southDecides,
+  southMustDeclare,
+  southDecidedToLead,
+  southMustFollow,
+  southToLead,
+} from '../src/app/states.ts';
 import { humanStep, openWith } from './helpers.ts';
 import { expectNoOverlap, expectNoScroll, expectTapTargets } from './layout.ts';
 
@@ -52,6 +60,26 @@ for (const [name, game, reach] of STATES) {
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
       const label = `in "${name}" at ${width} by ${height}`;
+      await expectNoScroll(page, label);
+      await expectNoOverlap(page, label);
+      await expectTapTargets(page, label);
+    }
+  });
+}
+
+// The talk's speech bubbles (the owner, 2026-12-08): West's and East's sit in the narrow side columns; North's and
+// the human's own are the large ones, and both stay on the table while the human chooses a lead.
+const TALK: [string, () => GameState][] = [
+  ["the other team's talk", southToLead],
+  ["our team's talk, North's words and the human's own", southDecidedToLead],
+];
+for (const [name, game] of TALK) {
+  test(`the talk fits at every size: ${name} (6.2, 11.1 item 8)`, async ({ page }) => {
+    await openWith(page, game());
+    await humanStep(page);
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      const label = `in ${name} at ${width} by ${height}`;
       await expectNoScroll(page, label);
       await expectNoOverlap(page, label);
       await expectTapTargets(page, label);

@@ -305,6 +305,7 @@ At each step the app says in a short line what happened and what it is waiting f
 5. **Play it or let them have it.** If trump is clubs the app says the hand must be played. Otherwise:
    - If the human is on the other team, North's opinion appears at North's seat ("I think I can take one", "Maybe", "I've got nothing"), and the panel has two buttons with the outcome written under each, including the totals it would lead to. For example, against a bid of 4: "Play the hand: 1 point a trick. Take none and lose 4. Set them and they lose 4." and "Let them have it: Them +4, to 27. Us no change." Against a little pepper: "Play the hand: take one trick and you gain 7 and they lose 7. Take none and you lose 7 and they gain 7." and "Let them have it: Them +7, to 21. Us no change." When a total shown would end the game, the line says so ("Them +4, to 30: they win the game").
    - If the computer players decide, the opinion appears at one seat ("West: maybe") and the decision at the other ("East: we'll play" or "East: you can have it").
+   - *The owner's decision, 2026-12-08: an opinion or a decision is shown at its seat in a speech bubble, set apart from that seat's notes, so that it reads as that player speaking. At North and at the human's seat the bubble is large, in quotes; in the narrow side columns it is smaller.*
 6. **Play.** As in 6.2. When the human is sitting out, the hand plays on without them and they can watch or skip to the result.
 7. **Result.** See 6.4.
 

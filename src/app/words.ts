@@ -211,11 +211,19 @@ export function seatNotes(view: SeatView, seat: Seat): string[] {
   if (call !== null && call !== undefined && (!led || view.bidder === seat)) notes.push(callText(call));
   if (view.bidder === seat && (view.mode === 'card' || view.mode === 'alone')) notes.push('alone');
   if (view.sittingOut === seat) notes.push('sitting out');
-  if (!led) {
-    if (view.opinionBy === seat && view.opinion !== null) notes.push(opinionLine(view.opinion));
-    if (view.decisionBy === seat && view.letGo !== null) notes.push(decisionLine(!view.letGo));
-  }
   return notes;
+}
+
+/**
+ * What a seat said aloud in the talk (5.8 rule 6), shown at that seat until the first lead. Kept apart from the
+ * seat's notes so that it can read as that player speaking (the owner, 2026-12-08). One seat gives the opinion and
+ * its partner the decision, so a seat says one thing at most.
+ */
+export function seatSpeech(view: SeatView, seat: Seat): string | null {
+  if (view.tricks.some((trick) => trick.cards.length > 0)) return null;
+  if (view.opinionBy === seat && view.opinion !== null) return opinionLine(view.opinion);
+  if (view.decisionBy === seat && view.letGo !== null) return decisionLine(!view.letGo);
+  return null;
 }
 
 export function promptLine(view: SeatView): string {

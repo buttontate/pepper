@@ -24,6 +24,7 @@ import {
   seatLabel,
   seatName,
   seatNotes,
+  seatSpeech,
   trumpLine,
   trumpNote,
   whyNotPlayable,
@@ -262,8 +263,8 @@ describe('the lines on the table (6.2)', () => {
       ['dealer', 'passed'],
     ]);
     const talked = table();
-    expect(seatNotes(viewFor(talked, 0), 1)).toEqual(['passed', 'Maybe']);
-    expect(seatNotes(viewFor(talked, 0), 3)).toEqual(['dealer', 'passed', "We'll play"]);
+    expect(seatNotes(viewFor(talked, 0), 1)).toEqual(['passed']);
+    expect(seatNotes(viewFor(talked, 0), 3)).toEqual(['dealer', 'passed']);
     const led = run(talked, play(0, 'JC'));
     expect([0, 1, 2, 3].map((s) => seatNotes(viewFor(led, 0), s as 0))).toEqual([['bid 4'], [], [], ['dealer']]);
     const alone = run(southBids(7, H), opinion(1, 'no'), decide(3, true), play(0, 'AH'));
@@ -272,12 +273,28 @@ describe('the lines on the table (6.2)', () => {
       ['sitting out'],
     ]);
     const northSays = westBids(4, S, [0, 0], 'yes');
-    expect(seatNotes(viewFor(northSays, 0), 2)).toEqual(['passed', 'I think I can take one']);
+    expect(seatNotes(viewFor(northSays, 0), 2)).toEqual(['passed']);
+  });
+  it('keeps what a seat said in the talk apart from its notes, until the first lead (5.8 rule 6)', () => {
+    const talked = table();
+    expect([0, 1, 2, 3].map((s) => seatSpeech(viewFor(talked, 0), s as 0))).toEqual([
+      null,
+      'Maybe',
+      null,
+      "We'll play",
+    ]);
+    const led = run(talked, play(0, 'JC'));
+    expect([0, 1, 2, 3].map((s) => seatSpeech(viewFor(led, 0), s as 0))).toEqual([null, null, null, null]);
+    expect(seatSpeech(viewFor(westBids(4, S, [0, 0], 'yes'), 0), 2)).toBe('I think I can take one');
+    expect(
+      seatSpeech(viewFor(run(southBids(4, S), partner(0, 'together'), opinion(1, 'no'), decide(3, false)), 0), 3),
+    ).toBe('You can have it');
   });
   it("shows the human's own decision at the human's seat until the first lead (5.8 rule 6)", () => {
     const decided = run(westBids(4, S, [0, 0], 'yes'), decide(0, true));
-    expect(seatNotes(viewFor(decided, 0), 0)).toEqual(['passed', "We'll play"]);
-    expect(seatNotes(viewFor(run(decided, play(1, 'KH')), 0), 0)).toEqual([]);
+    expect(seatNotes(viewFor(decided, 0), 0)).toEqual(['passed']);
+    expect(seatSpeech(viewFor(decided, 0), 0)).toBe("We'll play");
+    expect(seatSpeech(viewFor(run(decided, play(1, 'KH')), 0), 0)).toBeNull();
   });
   it('says what to do now, or who is being waited for (6.3)', () => {
     expect(promptLine(viewFor(gameFromDeal({ hands: DEAL_A, dealer: 3 }), 0))).toBe('Your call.');

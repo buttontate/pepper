@@ -151,7 +151,9 @@ describe('play it or let them have it (6.3 step 5)', () => {
       'Play the hand: 1 point a trick. Take none and lose 4. Set them and they lose 4.',
       'Let them have it: Them +4, to 27. Us no change.',
     ]);
-    expect(screen.getByTestId('seat-2')).toHaveTextContent('Maybe');
+    // The partner's opinion is a quotation of its own at North's seat, not one more note (owner, 2026-12-08).
+    const quoted = [...screen.getByTestId('seat-2').querySelectorAll('q')].map((q) => q.textContent);
+    expect(quoted).toEqual(['Maybe']);
     tap(/^Let them have it/);
     expect(fake.sent()).toEqual([['act', decide(0, false)]]);
   });
