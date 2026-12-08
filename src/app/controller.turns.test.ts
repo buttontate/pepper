@@ -147,8 +147,10 @@ describe('the controller: between hands', () => {
     fresh.controller.newGame();
     await vi.advanceTimersByTimeAsync(900);
     expect(fresh.saved().turn).toBeGreaterThan(0);
+    const before = fresh.emitted();
     oldRelease();
     await vi.advanceTimersByTimeAsync(0);
+    expect(fresh.emitted()).toBe(before);
     expect(fresh.view()).toMatchObject({ handNumber: 1, phase: 'bidding' });
     expect(fresh.saved().turn).toBeGreaterThan(0);
   });
