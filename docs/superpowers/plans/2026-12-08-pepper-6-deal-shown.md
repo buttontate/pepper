@@ -79,6 +79,8 @@ src/ui/
   testkit.tsx            the fake controller learns `endDeal` and `showingDeal`
   DealShow.test.tsx      new: the table while a deal is shown
 e2e/
+  layout.ts              `expectCardsWhole` (Task 2b); `SIZES` moves here (Task 3)
+  layout.spec.ts         the card checks at every size, and a held finished trick (Task 2b)
   deal.spec.ts           new: the deal in a real browser
 docs/
   superpowers/specs/2026-12-07-pepper-web-app-design.md   6.3 step 1, 6.5 and 8.2 gain the deal
@@ -291,6 +293,73 @@ export function dealTimeline(dealer: Seat, ms: number): DealTimeline;
 
 ---
 
+### Task 2b: Cards the shape of real cards
+
+Added on 2026-12-08 at the owner's request, after Task 2. Spec: `docs/superpowers/specs/2026-12-08-card-shape-design.md` (owner-approved).
+
+**Files:**
+- Modify: `src/ui/table.css`. Change `src/ui/Card.tsx` and `src/ui/Table.tsx` only if the order of the words on a card needs it.
+- Modify: `e2e/layout.ts`, `e2e/layout.spec.ts`, and `docs/superpowers/specs/2026-12-07-pepper-web-app-design.md` (6.6).
+
+**Interfaces:**
+- Consumes (from Task 2): the hand's cards and the trick's cards as Task 2 left them. The deal measures the cards' own positions, so it takes on the new shape by itself.
+- Produces, in `e2e/layout.ts`:
+
+  ```ts
+  /** Every card shown, in the hand and in the trick, is 5 wide to 7 high and holds all its words. */
+  export async function expectCardsWhole(page: Page, label?: string): Promise<void>
+  ```
+
+  Task 3 calls it during a held deal.
+
+- [ ] **Step 1: Write the failing tests.**
+
+  In `e2e/layout.ts`, write `expectCardsWhole`. It checks every visible `.card` in `[data-testid="hand"]` and `[data-testid="trick-area"]`:
+  - the width divided by the height lies between 0.664 and 0.764 (5/7 ± 0.05);
+  - the box of each `.rank`, `.suit`, `.bower`, `.tag` and `.from-north` inside the card lies within the card's box, to half a pixel.
+
+  It lists every problem, as the other helpers there do: `expect(problems, \`cards ${label}\`).toEqual([])`.
+
+  In `e2e/layout.spec.ts`:
+  - call it beside the three existing checks in the `STATES` loop, the `TALK` loop and the wide-font test;
+  - add a test, "a finished trick fits at every size: the winner was led and is a bower (6.2, 6.6, 11.1 item 8)". It uses `playCards(southToLead(), 'JC 10S 9S 9C')`: the jack of clubs shows "Left", "Led" and "Wins". The app clears a finished trick after a pause, so hold it with Playwright's clock: `page.clock.install()` before `openWith(page, game, '')`, carry on, then `page.clock.pauseAt(...)` while the trick shows. Then run all four checks at the seven `SIZES`.
+
+- [ ] **Step 2: Run them and watch them fail.**
+
+  Run: `npm run build && npx playwright test --project folder e2e/layout.spec.ts`
+
+  Expected: FAIL. The trick's cards are 44 by 50 (a ratio of about 0.88). On the jack of clubs, the rank or "Wins" lies outside the card.
+
+- [ ] **Step 3: Implement it in `src/ui/table.css`.**
+  - **Shape.** Every card is 5 to 7 (`aspect-ratio: 5 / 7`).
+  - **The hand.** It stays six across, each card 44 to 64 wide. Where the height is short, the cards shrink and keep the shape, but stay at least 44 by 44.
+  - **The trick.** Its cards keep the shape. Where the centre is too short for three whole rows, draw the trick as a cross: West and East level with the gap between North and South. No card may cover another's words.
+  - **The words.** The rank and suit go at the top, the bower word after them, and "Led" and "Wins" at the foot, inside the border.
+  - **Comments.** Update the comment on `.hand` and any other comment whose figures change.
+
+- [ ] **Step 4: Run the tests and watch them pass**, then the rest.
+
+  Run: `npm run build && npx playwright test --project folder e2e/layout.spec.ts`. Expected: PASS.
+
+  Run: `npx playwright test --project folder --project root --project updates`, `npm run check` and `npm run lint:css`. Expected: all pass.
+
+  Then break the shape by hand (remove the `aspect-ratio`) and confirm that the new check fails. Put it back.
+
+- [ ] **Step 5: Look at it.**
+  - With a throwaway Playwright script outside the repository, take screenshots at 320 by 450, 390 by 844 and 844 by 340: the held finished trick, and the hand while South must follow (`southMustFollow`).
+  - Judge them yourself: the cards look like playing cards, and every word is whole and readable.
+  - Name the screenshots in the report.
+
+- [ ] **Step 6: Write the spec line.** In 6.6, after the sentence on cards drawn in code, add:
+
+  > *The owner's decision, 2026-12-08: every card, in the hand and in the trick, has the proportions of a poker-size playing card, 5 wide to 7 high, and every word on it — rank, suit, bower word, "led", "wins", the mark of a card from North — lies wholly on the card. Details: `2026-12-08-card-shape-design.md`.*
+
+- [ ] **Step 7: Commit.**
+
+  `git commit -m "Give every card the shape of a real playing card, with its words on it"`
+
+---
+
 ### Task 3: The deal in a real browser, and the papers
 
 **Files:**
@@ -311,7 +380,7 @@ export function dealTimeline(dealer: Seat, ms: number): DealTimeline;
   test('a new game at Normal shows the deal, then the bidding goes on (6.3 step 1)', ...);
   // deal-layer visible with 24 [data-flight]; then gone; then a call appears at West's seat or the bid panel shows
   test('the deal fits at every size (6.2, 11.1 item 8)', ...);
-  // with the deal held: for each of the 7 SIZES of layout.spec.ts: expectNoScroll, expectNoOverlap, expectTapTargets
+  // with the deal held: for each of the 7 SIZES: expectNoScroll, expectNoOverlap, expectTapTargets, expectCardsWhole (Task 2b)
   test('a tap on the table ends the deal at once, and the hand is the ordinary hand (6.3 step 1)', ...);
   // held deal → click the centre → deal-layer gone, no [data-dealing], six hand cards visible and face up
   test('the menu stays usable during the deal, and closing it does not bring the deal back (6.5)', ...);
@@ -321,7 +390,7 @@ export function dealTimeline(dealer: Seat, ms: number): DealTimeline;
   test('a saved game opened at Normal shows no deal (6.5)', ...);   // openWith(page, firstToSpeak(), '') then carry on
   ```
 
-  Import `SIZES` from `layout.spec.ts` only if it is exported; otherwise copy the seven sizes with a comment that names their source.
+  Move `SIZES` from `layout.spec.ts` into `e2e/layout.ts`, exported, and import it in both specs: a spec file must never import another spec file.
 
 - [ ] **Step 2: Run them and watch them pass**, after a fresh build.
 
