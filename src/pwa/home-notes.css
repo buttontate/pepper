@@ -1,0 +1,12 @@
+/* src/pwa/home-notes.css */
+.home-note {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.home-note-button {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 12px 0 0;
+}
