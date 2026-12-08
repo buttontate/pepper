@@ -360,9 +360,17 @@
   color: var(--ink);
   font-weight: 800;
 }
-/* The chip already sets the two apart, so the dot is hidden (its words stay in the text). */
+/* The chip already sets the two apart, so the dot is hidden to the eye and still heard (as .visually-hidden does). */
 .tl-dot {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 .tl-tricks {
   color: var(--muted);
@@ -713,18 +721,67 @@
   gap: 6px;
   align-items: stretch;
   min-width: 0;
+  padding: 0 6px;
 }
 .panel-text {
-  margin: 0;
+  margin: 0 0 4px;
+  color: var(--text);
   text-align: center;
   font-size: 0.9rem;
+}
+/* The story panel: the newest line full white, the two before it quieter. */
+.story .line:not(:last-child) {
+  color: var(--muted);
+}
+/* The story and the result: one sentence to a line. */
+.story .line,
+.result .line {
+  display: block;
+}
+/* On your turn, when a bid stands: who bid, and the bid to beat as a large number in the bidder's team colour. */
+.high-bid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 10px;
+  margin: 0;
+}
+.hb-who {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.hb-num {
+  color: var(--hb-team, var(--us));
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.high-bid[data-team='them'] {
+  --hb-team: var(--them);
+}
+/* A pepper to beat: its chillies and words, smaller. */
+.high-bid[data-pepper] .hb-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1.5rem;
+}
+.high-bid[data-pepper] .chili svg {
+  width: 20px;
+  height: 20px;
 }
 .panel-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   justify-content: center;
 }
+
+/* Buttons: secondary by default; primary is paper; Back is a ghost. */
 .choice {
   box-sizing: border-box;
   display: flex;
@@ -734,25 +791,170 @@
   min-width: 44px;
   min-height: 44px;
   padding: 6px 12px;
-  border: 2px solid var(--text);
+  border: 1px solid var(--line-strong);
+  /* Radius 8, not the design's 12: the tap-target check in e2e/layout.ts looks 3px in from each corner, and a curve wider than about 9px leaves that point outside a button at a fractional position. */
   border-radius: 8px;
-  background: transparent;
+  background: var(--raised);
   color: var(--text);
   font: inherit;
+  font-weight: 700;
   cursor: pointer;
 }
 .choice.primary {
+  border-color: var(--paper);
   background: var(--paper);
   color: var(--ink);
-  font-weight: 700;
 }
 .choice .note {
   font-size: 0.75rem;
+  font-weight: 500;
+}
+.call-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* The calls, by kind. Shape carries the meaning as well as colour: a wide plain Pass, number squares, and wide peppers with one or two chillies. */
+.choice[data-call] {
+  border: 0;
+  color: #fff;
+}
+.choice[data-call='pass'] {
+  min-width: 76px;
+  min-height: 56px;
+  background: var(--pass);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text);
+  font-size: 1.05rem;
+}
+.choice[data-call='number'] {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  background: var(--number);
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.choice[data-bid='5'] {
+  background: var(--number-deep);
+}
+/* A pepper button is never narrower than its words. */
+.choice[data-call='little'],
+.choice[data-call='big'] {
+  flex: 1 1 0;
+  min-width: fit-content;
+  max-width: 150px;
+  min-height: 58px;
+  padding: 6px;
+}
+.choice[data-call='little'] {
+  background: var(--little);
+  color: var(--little-ink);
+}
+.choice[data-call='big'] {
+  background: var(--big);
+}
+/* The pepper confirmation keeps its pepper's colour and its chillies at every width. */
+.choice.primary[data-call] {
+  flex: 0 1 auto;
+  max-width: none;
+  min-height: 48px;
+  padding: 6px 16px;
+}
+
+/* The trump keys: little paper cards in a 2x2 grid with No trump below, the suit first and large in its card colour. */
+.choice[data-trump] {
+  flex: 0 1 calc(50% - 4px);
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 8px;
+  min-height: 56px;
+  padding: 4px 8px 6px;
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--card-ink);
+  font-size: 0.95rem;
+}
+.trump-suit {
+  order: -1;
+  font-size: 1.8rem;
+  font-weight: 400;
+  line-height: 1;
+}
+.trump-suit[data-red='true'] {
+  color: var(--card-red);
+}
+.choice[data-trump] .note {
+  flex-basis: 100%;
+  color: var(--note-on-paper);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+/* Play it or let them have it: the commitment in the numbers' indigo, letting go in Pass grey. */
+.choice[data-decide] {
+  padding: 8px 12px;
+  border: 0;
+  text-align: center;
+}
+.choice[data-decide='play'] {
+  background: var(--number);
+  color: #fff;
+}
+.choice[data-decide='let-go'] {
+  background: var(--pass);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.choice[data-decide] .label {
+  font-size: 1.05rem;
+}
+
+/* The result and game over: the totals as a scoreboard, the winner's colour on the game-over line. */
+.totals {
+  margin: 6px 0 4px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.game-over-line {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.game-over-line[data-winner='us'] {
+  color: var(--us);
+}
+.game-over-line[data-winner='them'] {
+  color: var(--them);
+}
+/* The headline's number settles into place as the panel appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .hb-num {
+    animation: hb-settle 180ms ease-out;
+  }
+  @keyframes hb-settle {
+    from {
+      transform: scale(1.15);
+    }
+    to {
+      transform: none;
+    }
+  }
 }
 .card[data-state='choosable'] {
   cursor: pointer;
 }
 
+/* The narrowest phones: the pepper keys drop their chillies so that both stay on one row; Little and Big still tell them apart. */
+@media (max-width: 360px) {
+  .choice[data-call='little']:not(.primary) .chili,
+  .choice[data-call='big']:not(.primary) .chili {
+    display: none;
+  }
+}
 /* The narrowest phones: the strip keeps a score of three digits and a minus sign on one line (spec 6.2). */
 @media (max-width: 360px) {
   .strip {
@@ -831,5 +1033,49 @@
   .speech {
     margin: 2px 0 6px;
     padding: 2px 12px;
+  }
+  .panel {
+    padding: 0 2px;
+  }
+  .panel-row {
+    gap: 4px;
+  }
+  .hb-num {
+    font-size: 1.9rem;
+  }
+  .choice[data-call='number'] {
+    width: 44px;
+    height: 44px;
+    font-size: 1.25rem;
+  }
+  .choice[data-call='pass'] {
+    min-width: 60px;
+    min-height: 44px;
+  }
+  .choice[data-call='little'],
+  .choice[data-call='big'] {
+    min-height: 44px;
+    padding: 2px 4px;
+    font-size: 0.9rem;
+  }
+  .choice[data-call] .note {
+    font-size: 0.7rem;
+  }
+  .choice[data-trump] {
+    min-height: 44px;
+    padding: 2px 6px 3px;
+  }
+  .trump-suit {
+    font-size: 1.35rem;
+  }
+  .choice[data-decide] {
+    padding: 4px 10px;
+  }
+  .totals {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .game-over-line {
+    font-size: 1rem;
   }
 }

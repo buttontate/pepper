@@ -119,7 +119,8 @@ body {
   color: var(--ink);
   font-weight: 700;
 }
-.ghost {
+.btn.ghost,
+.choice.ghost {
   border-color: var(--line-strong);
   background: transparent;
 }

@@ -115,7 +115,7 @@ test('a tap on the table ends the deal at once, and the hand is the ordinary han
   }
 });
 
-// The most natural way to skip the deal: a double tap at the middle of the table, where "3" appears once it ends.
+// The most natural way to skip the deal: a double tap at the middle of the table, where a bid button (the 5, in the Midnight layout) appears once it ends.
 test('a double tap that skips the deal makes no call, and the call is then made as usual (6.3 step 1)', async ({
   page,
 }) => {
@@ -128,11 +128,11 @@ test('a double tap that skips the deal makes no call, and the call is then made 
   await expect(page.getByTestId('bid-panel')).toBeVisible();
   await expect(page.getByTestId('prompt')).toHaveText('Your call.');
   await expect(page.getByTestId('seat-0')).not.toContainText('bid');
-  const three = page.getByTestId('bid-panel').getByRole('button', { name: '3', exact: true });
-  expect(await liesOn(three, at), 'the second tap fell where "3" is').toBe(true);
+  const five = page.getByTestId('bid-panel').getByRole('button', { name: '5', exact: true });
+  expect(await liesOn(five, at), 'the second tap fell where "5" is').toBe(true);
   await page.clock.resume();
-  await three.click();
-  await expect(page.getByTestId('seat-0')).toContainText('bid 3');
+  await five.click();
+  await expect(page.getByTestId('seat-0')).toContainText('bid 5');
 });
 
 test('the menu stays usable during the deal, and closing it does not bring the deal back (6.5)', async ({ page }) => {

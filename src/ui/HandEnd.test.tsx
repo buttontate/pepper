@@ -81,3 +81,23 @@ describe('the announcer (6.7)', () => {
     expect(document.querySelectorAll('[aria-live]')).toHaveLength(1);
   });
 });
+
+describe('the totals and the winner (Midnight)', () => {
+  it('shows the result totals as a scoreboard in the two team colours', () => {
+    renderTable(handScored());
+    const totals = screen.getByTestId('result-panel').querySelector('.totals')!;
+    expect(totals).toHaveTextContent('Us 4 · Them 2');
+    expect(totals.querySelector('.score-us')).toHaveTextContent('Us 4');
+    expect(totals.querySelector('.score-them')).toHaveTextContent('Them 2');
+    expect(screen.getByTestId('result-panel')).toHaveClass('result');
+  });
+  it('shows the game-over totals the same way, and the winner on the line', () => {
+    renderTable(gameWon(), { canContinue: false });
+    const panel = screen.getByTestId('game-over');
+    const totals = panel.querySelector('.totals')!;
+    expect(totals).toHaveTextContent('Us 31 · Them 7');
+    expect(totals.querySelector('.score-us')).not.toBeNull();
+    expect(totals.querySelector('.score-them')).not.toBeNull();
+    expect(panel.querySelector('.game-over-line')).toHaveAttribute('data-winner', 'us');
+  });
+});

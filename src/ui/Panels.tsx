@@ -11,6 +11,7 @@ import {
   TAKE_A_CARD_NOTE,
   bidButton,
   bidPrompt,
+  bidToBeat,
   chosenTrump,
   decideOptions,
   discardButton,
@@ -18,13 +19,14 @@ import {
   handOverButton,
   pepperConfirm,
   resultWords,
-  scoreLine,
   thisHandLines,
-  trumpButton,
+  trumpKey,
   trumpNote,
   whereThingsStand,
 } from '../app/words.ts';
+import { Chili } from './Chili.tsx';
 import type { Draft } from './draft.ts';
+import { ScoreSpans } from './ScoreSpans.tsx';
 
 const TRUMPS: Trump[] = [0, 1, 2, 3, 4];
 
@@ -51,10 +53,19 @@ export function BidPanel({ view, onCall }: { view: SeatView; onCall(action: Acti
       <div className="panel" data-testid="pepper-confirm">
         <p className="panel-text">{words.stakes}</p>
         <div className="panel-row">
-          <button type="button" className="choice primary" onClick={() => action !== undefined && onCall(action)}>
-            {words.confirm}
+          <button
+            type="button"
+            className="choice primary"
+            data-call={pepper === 6 ? 'little' : 'big'}
+            data-bid={pepper}
+            onClick={() => action !== undefined && onCall(action)}
+          >
+            <span className="call-label">
+              <Chili n={pepper === 6 ? 1 : 2} />
+              <span>{words.confirm}</span>
+            </span>
           </button>
-          <button type="button" className="choice" onClick={() => setPepper(null)}>
+          <button type="button" className="choice ghost" onClick={() => setPepper(null)}>
             {words.back}
           </button>
         </div>
@@ -63,15 +74,35 @@ export function BidPanel({ view, onCall }: { view: SeatView; onCall(action: Acti
   }
   const plain = view.legal.filter((a) => a.type === 'pass' || (a.type === 'bid' && a.bid < 6));
   const peppers = bids.filter((a) => a.bid >= 6);
+  const beat = bidToBeat(view);
+  const lines = bidPrompt(view);
   return (
     <div className="panel" data-testid="bid-panel">
-      <Lines lines={bidPrompt(view)} />
+      {beat === null ? (
+        <Lines lines={lines} />
+      ) : (
+        <>
+          <p className="panel-text high-bid" data-team={beat.team} data-pepper={beat.peppers > 0 ? '' : undefined}>
+            <span className="line">
+              <span className="hb-who">{beat.who} bid</span>{' '}
+              <span className="hb-num">
+                {beat.peppers !== 0 && <Chili n={beat.peppers} />}
+                {beat.bid}
+              </span>
+              <span className="visually-hidden">.</span>{' '}
+            </span>
+          </p>
+          <Lines lines={lines.slice(1)} />
+        </>
+      )}
       <div className="panel-row">
         {plain.map((action) => (
           <button
             key={action.type === 'bid' ? action.bid : action.type}
             type="button"
             className="choice"
+            data-call={action.type === 'bid' ? 'number' : 'pass'}
+            data-bid={action.type === 'bid' ? action.bid : undefined}
             onClick={() => onCall(action)}
           >
             {action.type === 'bid' ? bidButton(action.bid).label : PASS}
@@ -82,8 +113,18 @@ export function BidPanel({ view, onCall }: { view: SeatView; onCall(action: Acti
         {peppers.map((action) => {
           const { label, note } = bidButton(action.bid as Bid);
           return (
-            <button key={action.bid} type="button" className="choice" onClick={() => setPepper(action.bid as 6 | 7)}>
-              <span>{label}</span>
+            <button
+              key={action.bid}
+              type="button"
+              className="choice"
+              data-call={action.bid === 6 ? 'little' : 'big'}
+              data-bid={action.bid}
+              onClick={() => setPepper(action.bid as 6 | 7)}
+            >
+              <span className="call-label">
+                <Chili n={action.bid === 6 ? 1 : 2} />
+                <span>{label}</span>
+              </span>
               <span className="note">{note}</span>
             </button>
           );
@@ -109,14 +150,24 @@ export function DeclarePanel({ view, draft, onDraft, onConfirm }: DeclarePanelPr
         <div className="panel-row">
           {TRUMPS.map((trump) => {
             const note = trumpNote(trump, view.settings);
+            const key = trumpKey(trump);
             return (
               <button
                 key={trump}
                 type="button"
                 className="choice"
+                data-trump={trump}
                 onClick={() => onDraft({ ...draft, step: 'partner', trump })}
               >
-                <span>{trumpButton(trump)}</span>
+                <span className="trump-name">{key.name}</span>
+                {key.symbol !== '' && (
+                  <>
+                    {' '}
+                    <span className="trump-suit" data-red={key.red}>
+                      {key.symbol}
+                    </span>
+                  </>
+                )}
                 {note !== null && <span className="note">{note}</span>}
               </button>
             );
@@ -128,13 +179,13 @@ export function DeclarePanel({ view, draft, onDraft, onConfirm }: DeclarePanelPr
   // Back is offered only to a step the engine has not yet taken.
   const back =
     draft.step === 'partner' && view.phase === 'trump' ? (
-      <button type="button" className="choice" onClick={() => onDraft({ ...draft, step: 'trump', trump: null })}>
+      <button type="button" className="choice ghost" onClick={() => onDraft({ ...draft, step: 'trump', trump: null })}>
         {LABELS.back}
       </button>
     ) : draft.step === 'discard' && view.phase !== 'discard' ? (
       <button
         type="button"
-        className="choice"
+        className="choice ghost"
         onClick={() => onDraft({ ...draft, step: 'partner', mode: null, discard: null })}
       >
         {LABELS.back}
@@ -214,8 +265,14 @@ export function DecidePanel({ view, onDecide }: { view: SeatView; onDecide(actio
         { play: true, choice: options.play },
         { play: false, choice: options.letGo },
       ].map(({ play, choice }) => (
-        <button key={String(play)} type="button" className="choice" onClick={() => choose(play)}>
-          <span>{choice.label}:</span> <span className="note">{choice.outcome}</span>
+        <button
+          key={String(play)}
+          type="button"
+          className="choice"
+          data-decide={play ? 'play' : 'let-go'}
+          onClick={() => choose(play)}
+        >
+          <span className="label">{choice.label}:</span> <span className="note">{choice.outcome}</span>
         </button>
       ))}
     </div>
@@ -225,7 +282,7 @@ export function DecidePanel({ view, onDecide }: { view: SeatView; onDecide(actio
 /** The last three things said, so that what a computer player announces can be read while the next one thinks. */
 export function StoryPanel({ view }: { view: SeatView }) {
   return (
-    <div className="panel" data-testid="story">
+    <div className="panel story" data-testid="story">
       <Lines lines={thisHandLines(view).slice(-3)} />
     </div>
   );
@@ -237,10 +294,12 @@ export function ResultPanel({ view, onNext }: { view: SeatView; onNext(): void }
   const lastWinner = [...view.tricks].reverse().find((trick) => trick.winner !== null)?.winner ?? null;
   const words = resultWords(result, lastWinner);
   return (
-    <div className="panel" data-testid="result-panel">
+    <div className="panel result" data-testid="result-panel">
       <Lines lines={[words.bidding, words.other, ...(words.tie === null ? [] : [words.tie])]} />
-      <p className="panel-text">
-        <strong>{words.totals}</strong>
+      <p className="panel-text totals">
+        <strong>
+          <ScoreSpans scores={result.scoresAfter} />
+        </strong>
       </p>
       <div className="panel-row">
         <button type="button" className="choice primary" onClick={onNext}>
@@ -261,9 +320,15 @@ export interface GameOverPanelProps {
 export function GameOverPanel({ view, onNewGame, onScoreSheet, onHome }: GameOverPanelProps) {
   return (
     <div className="panel" data-testid="game-over">
-      {view.winner !== null && <p className="panel-text">{gameOverLine(view.scores, view.winner)}</p>}
-      <p className="panel-text">
-        <strong>{scoreLine(view.scores)}</strong>
+      {view.winner !== null && (
+        <p className="panel-text game-over-line" data-winner={view.winner === 0 ? 'us' : 'them'}>
+          {gameOverLine(view.scores, view.winner)}
+        </p>
+      )}
+      <p className="panel-text totals">
+        <strong>
+          <ScoreSpans scores={view.scores} />
+        </strong>
       </p>
       <div className="panel-row">
         <button type="button" className="choice primary" onClick={onNewGame}>

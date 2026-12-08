@@ -47,7 +47,7 @@ test('the human hands a card over, sits out, and skips to the result', async ({ 
   await expect(page.getByTestId('result-panel')).toContainText('North bid 3');
 });
 
-// A double tap at the middle of the table: the first tap lands on "Carry on", and the second where "3" then appears.
+// A double tap at the middle of the table: the first tap lands on "Carry on", and the second where a bid button then appears (the 5, in the Midnight layout).
 test('a double tap that carries a game on makes no call, and the call is then made as usual (6.5)', async ({
   page,
 }) => {
@@ -59,10 +59,10 @@ test('a double tap that carries a game on makes no call, and the call is then ma
   await expect(page.getByTestId('bid-panel')).toBeVisible();
   await expect(page.getByTestId('prompt')).toHaveText('Your call.');
   await expect(page.getByTestId('seat-0')).not.toContainText('bid');
-  const three = page.getByTestId('bid-panel').getByRole('button', { name: '3', exact: true });
-  expect(await liesOn(three, at), 'the second tap fell where "3" is').toBe(true);
-  await three.click();
-  await expect(page.getByTestId('seat-0')).toContainText('bid 3');
+  const five = page.getByTestId('bid-panel').getByRole('button', { name: '5', exact: true });
+  expect(await liesOn(five, at), 'the second tap fell where "5" is').toBe(true);
+  await five.click();
+  await expect(page.getByTestId('seat-0')).toContainText('bid 5');
 });
 
 // At pace=off the computer players finish a hand the human sits out within a moment, and may do so between the

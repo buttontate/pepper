@@ -1,7 +1,8 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { viewFor } from '../engine/index.ts';
-import { bid, decide, discard, handover, pass, partner, trump } from '../engine/testkit.ts';
+import { DEAL_A, bid, decide, discard, handover, pass, partner, run, trump } from '../engine/testkit.ts';
+import { gameFromDeal } from '../engine/index.ts';
 import { firstToSpeak, forcedDealer, southDecides, southHandsOver, southMustDeclare } from '../app/states.ts';
 import { renderTable } from './testkit.tsx';
 
@@ -162,5 +163,85 @@ describe('play it or let them have it (6.3 step 5)', () => {
     expect(buttons()[1]).toBe('Let them have it: Them +4, to 30: they win the game.');
     tap(/^Play the hand/);
     expect(fake.sent()).toEqual([['act', decide(0, true)]]);
+  });
+});
+
+describe('the Midnight panels (Midnight)', () => {
+  const panel = () => screen.getByTestId('centre');
+  const chilies = (el: Element) => el.querySelectorAll('.chili svg').length;
+  const eastLittlePepper = () => run(gameFromDeal({ hands: DEAL_A, dealer: 2 }), bid(3, 6));
+  const northThree = () => run(gameFromDeal({ hands: DEAL_A, dealer: 1 }), bid(2, 3), pass(3));
+
+  it("heads the bid panel with the bidder's bid, keeping its words", () => {
+    renderTable(northThree());
+    expect(panel()).toHaveTextContent('North bid 3. Your call. One call each.');
+    const head = panel().querySelector('.high-bid')!;
+    expect(head).toHaveAttribute('data-team', 'us');
+    expect(head.querySelector('.hb-num')).toHaveTextContent('3');
+    expect(head.querySelector('.hb-who')).toHaveTextContent('North bid');
+  });
+  it("shows a pepper to beat with its chilli, in the bidder's team colour", () => {
+    renderTable(eastLittlePepper());
+    const head = panel().querySelector('.high-bid')!;
+    expect(head).toHaveAttribute('data-team', 'them');
+    expect(chilies(head)).toBe(1);
+    expect(panel()).toHaveTextContent('East bid little pepper. Your call.');
+  });
+  it('gives no headline to no bid yet, or to the forced dealer', () => {
+    renderTable(firstToSpeak());
+    expect(panel().querySelector('.high-bid')).toBeNull();
+    cleanup();
+    renderTable(forcedDealer());
+    expect(panel().querySelector('.high-bid')).toBeNull();
+  });
+  it('colours the calls by kind, with chillies on the peppers', () => {
+    renderTable(firstToSpeak());
+    const call = (kind: string) => [...panel().querySelectorAll(`[data-call="${kind}"]`)] as HTMLElement[];
+    expect(call('pass')).toHaveLength(1);
+    expect(call('number').map((b) => b.dataset.bid)).toEqual(['3', '4', '5']);
+    const [little] = call('little');
+    const [big] = call('big');
+    expect(little).toHaveTextContent(/^Little pepper/);
+    expect(chilies(little!)).toBe(1);
+    expect(chilies(big!)).toBe(2);
+    expect(little!.dataset.bid).toBe('6');
+    expect(big!.dataset.bid).toBe('7');
+  });
+  it('keeps the pepper confirmation in its pepper colour, and Back as a ghost', () => {
+    renderTable(firstToSpeak());
+    tap(/^Big pepper/);
+    const confirm = centre().getByRole('button', { name: 'Bid big pepper' });
+    expect(confirm).toHaveAttribute('data-call', 'big');
+    expect(confirm).toHaveAttribute('data-bid', '7');
+    expect(chilies(confirm)).toBe(2);
+    expect(centre().getByRole('button', { name: 'Back' })).toHaveClass('ghost');
+  });
+  it('marks the trump keys, with the name before the symbol in the text', () => {
+    renderTable(southMustDeclare());
+    const keys = [...panel().querySelectorAll('[data-trump]')];
+    expect(keys.map((k) => k.getAttribute('data-trump'))).toEqual(['0', '1', '2', '3', '4']);
+    const hearts = keys[1]!;
+    expect([...hearts.children].map((c) => c.className)).toEqual(['trump-name', 'trump-suit']);
+    expect(hearts.querySelector('.trump-suit')).toHaveAttribute('data-red', 'true');
+    expect(keys[0]!.querySelector('.trump-suit')).toHaveAttribute('data-red', 'false');
+    expect(keys[4]!.querySelector('.trump-suit')).toBeNull();
+    expect(keys[4]).toHaveTextContent('No trump');
+  });
+  it('gives Back the class ghost on every step that has one', () => {
+    renderTable(southMustDeclare());
+    tap(/^Hearts/);
+    expect(centre().getByRole('button', { name: 'Back' })).toHaveClass('ghost');
+    tap(/^Take a card/);
+    expect(centre().getByRole('button', { name: 'Back' })).toHaveClass('ghost');
+  });
+  it('marks the decide buttons', () => {
+    renderTable(southDecides(4, [14, 23]));
+    expect(centre().getByRole('button', { name: /^Play the hand/ })).toHaveAttribute('data-decide', 'play');
+    expect(centre().getByRole('button', { name: /^Let them have it/ })).toHaveAttribute('data-decide', 'let-go');
+    expect(panel().querySelectorAll('[data-decide] .label')).toHaveLength(2);
+  });
+  it('gives the story panel its class', () => {
+    renderTable(gameFromDeal({ hands: DEAL_A, dealer: 0 }));
+    expect(screen.getByTestId('story')).toHaveClass('story');
   });
 });

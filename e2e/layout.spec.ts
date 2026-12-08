@@ -1,9 +1,21 @@
 // Spec 11.1 item 8: seven sizes, each checked in each state, with three assertions; and the cards' shape (6.6).
 import { expect, test, type Page } from '@playwright/test';
-import type { GameState } from '../src/engine/index.ts';
-import { decide, discard, handover, opinion, partner, playCards, run, trump } from '../src/engine/testkit.ts';
+import { gameFromDeal, type GameState } from '../src/engine/index.ts';
+import {
+  DEAL_A,
+  bid,
+  decide,
+  discard,
+  handover,
+  opinion,
+  partner,
+  playCards,
+  run,
+  trump,
+} from '../src/engine/testkit.ts';
 import {
   firstToSpeak,
+  gameWon,
   handScored,
   southDecides,
   southHandsOver,
@@ -45,6 +57,7 @@ const STATES: [string, () => GameState, (page: Page) => Promise<void>][] = [
       await expect(centre(page).getByRole('button')).toHaveCount(8);
     },
   ],
+  ['bidding against a little pepper', () => run(gameFromDeal({ hands: DEAL_A, dealer: 2 }), bid(3, 6)), async () => {}],
   ['a pepper confirmation', allEight, (page) => tap(page, /^Big pepper/)],
   ['the declaration: trump', () => southMustDeclare(), async () => {}],
   ['the declaration: partner or card', () => southMustDeclare(), (page) => tap(page, /^Spades/)],
@@ -83,6 +96,7 @@ const STATES: [string, () => GameState, (page: Page) => Promise<void>][] = [
     },
   ],
   ['the hand result', () => handScored([103, -14]), async () => {}],
+  ['game over', gameWon, async () => {}],
   // The hand holds only "Skip to result". The page's clock is stopped first, or the computer players would play the
   // hand out at once.
   [
