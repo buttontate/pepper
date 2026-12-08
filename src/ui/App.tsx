@@ -1,9 +1,17 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Controller } from '../app/controller.ts';
 import type { SeatView } from '../engine/index.ts';
-import { LABELS, happened } from '../app/words.ts';
+import { happened } from '../app/words.ts';
 import { Home } from './Home.tsx';
-import { NewGameSheet, Sheet } from './Sheets.tsx';
+import {
+  HowToPlaySheet,
+  MenuSheet,
+  NewGameSheet,
+  ScoreSheet,
+  SettingsSheet,
+  ThisHandSheet,
+  type MenuChoice,
+} from './Sheets.tsx';
 import { Table } from './Table.tsx';
 
 type Panel = 'menu' | 'thisHand' | 'scoreSheet' | 'howToPlay' | 'settings' | 'newGame' | null;
@@ -29,14 +37,28 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
   const [panel, setPanel] = useState<Panel>(null);
   const close = () => setPanel(null);
 
+  const open = panel !== null;
   useEffect(() => {
-    if (panel === null) controller.resume();
-    else controller.pause();
-  }, [controller, panel]);
+    if (open) controller.pause();
+    else controller.resume();
+  }, [controller, open]);
 
   const startNewGame = () => {
     if (snap.canContinue) setPanel('newGame');
     else controller.newGame();
+  };
+
+  const choose = (choice: MenuChoice) => {
+    if (choice === 'home') {
+      close();
+      controller.goHome();
+    } else if (choice === 'newGame') {
+      if (snap.canContinue) setPanel('newGame');
+      else {
+        close();
+        controller.newGame();
+      }
+    } else setPanel(choice);
   };
 
   return (
@@ -72,17 +94,11 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
           onClose={close}
         />
       )}
-      {/* Tasks 9 to 12 fill these panels. */}
-      {panel === 'howToPlay' && (
-        <Sheet title={LABELS.howToPlay} onClose={close}>
-          {null}
-        </Sheet>
-      )}
-      {panel === 'settings' && (
-        <Sheet title={LABELS.settings} onClose={close}>
-          {null}
-        </Sheet>
-      )}
+      {panel === 'menu' && <MenuSheet onChoose={choose} onClose={close} />}
+      {panel === 'thisHand' && snap.view !== null && <ThisHandSheet view={snap.view} onClose={close} />}
+      {panel === 'scoreSheet' && snap.view !== null && <ScoreSheet view={snap.view} onClose={close} />}
+      {panel === 'howToPlay' && <HowToPlaySheet snap={snap} onClose={close} />}
+      {panel === 'settings' && <SettingsSheet snap={snap} controller={controller} onClose={close} />}
     </div>
   );
 }

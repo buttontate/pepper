@@ -449,6 +449,11 @@ export const SETTING_LABELS = {
   nextHand: 'applies from the next hand',
 };
 
+/** The headings of How to play that follow the rules of rules.ts. */
+export const HOW_TO_HEADS = { scoring: 'Scoring', settings: 'Your settings', keeping: 'Keeping your game' };
+/** The column heads of the score sheet. */
+export const SCORE_SHEET_HEAD = ['Hand', 'Bid', 'Result', 'Us', 'Them'] as const;
+
 export const FALLBACK_LINE = 'The computer players are using their simpler method on this device.';
 export const CANNOT_SAVE_LINE = 'Games cannot be saved on this device.';
 export const versionLine = (version: string): string => `Version ${version}`;
