@@ -1,9 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App.tsx';
+import { browserDeps } from './app/browser.ts';
+import { createController } from './app/controller.ts';
+import { App } from './ui/App.tsx';
+import './ui/shell.css';
 
+const controller = createController(browserDeps());
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <App controller={controller} homeNotes={null} />
   </StrictMode>,
 );
