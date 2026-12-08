@@ -8,9 +8,11 @@ import {
   isRightBower,
   rankOf,
   suitOf,
+  tricksPromised,
   type Bid,
   type Call,
   type Card,
+  type HandResult,
   type Opinion,
   type Seat,
   type SeatView,
@@ -249,3 +251,246 @@ export function promptLine(view: SeatView): string {
       return 'Your turn.';
   }
 }
+
+// ---------------------------------------------------------------------------
+// The hand result, the score sheet, where things stand and what has happened
+// ---------------------------------------------------------------------------
+
+type Team = 0 | 1;
+
+const signed = (n: number): string => (n > 0 ? `+${n}` : num(n));
+const SIDES = ['You and North', 'West and East'];
+const sideName = (team: Team): string => SIDES[team] as string;
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+const tricksText = (n: number): string => `${n} ${n === 1 ? 'trick' : 'tricks'}`;
+const partnerOf = (seat: Seat): Seat => ((seat + 2) % 4) as Seat;
+/** A seat's name followed by the form of the verb that goes with it: You take, West takes. */
+const doing = (seat: Seat, you: string, other: string): string => `${seatName(seat)} ${seat === 0 ? you : other}`;
+const trumpPhrase = (trump: Trump): string => (trump === NO_TRUMP ? 'at no trump' : `in ${trumpName(trump)}`);
+
+export interface ResultWords {
+  bidding: string;
+  other: string;
+  tie: string | null;
+  totals: string;
+  next: 'Next hand' | 'See result';
+}
+
+/** The hand result of spec 6.4. `lastWinner` is the winner of the last trick played, or null when the hand was let go. */
+export function resultWords(r: HandResult, lastWinner: Seat | null): ResultWords {
+  const team = (r.bidder % 2) as Team;
+  const otherTeam = (1 - team) as Team;
+  const bidderName = seatName(r.bidder);
+  const bidded = `${bidderName} bid ${bidName(r.bid)}`;
+  const mine = r.tricks[team];
+  const theirs = r.tricks[otherTeam];
+  const promised = tricksPromised(r.bid);
+  const otherSide = sideName(otherTeam);
+  let bidding: string;
+  let other: string;
+  if (r.letGo) {
+    bidding = `${bidded}: ${signed(r.points[team])}`;
+    other = `${otherSide} let ${r.bidder === 0 ? 'you' : bidderName} have it: no change`;
+  } else if (isPepper(r.bid) && mine < promised) {
+    const ordinal = ORDINALS[r.tricks[0] + r.tricks[1] - 1] as string;
+    const winner = seatName(lastWinner ?? r.bidder);
+    bidding = `${bidded}, set: ${signed(r.points[team])}`;
+    other = `${winner} won the ${ordinal} trick, so the pepper is set${r.stoppedEarly ? ' and the hand stops there' : ''}: ${signed(r.points[otherTeam])}`;
+  } else {
+    bidding = `${bidded} and took ${mine}${mine < promised ? ', set' : ''}: ${signed(r.points[team])}`;
+    other = `${otherSide} ${theirs === 0 ? 'played and took no tricks' : `took ${tricksText(theirs)}`}: ${signed(r.points[otherTeam])}`;
+  }
+  const over = gameWinner(r.scoresAfter) !== null;
+  const [us, them] = r.scoresAfter;
+  return {
+    bidding,
+    other,
+    tie: !over && us === them && us >= 30 ? `Tied at ${us}: one more hand` : null,
+    totals: scoreLine(r.scoresAfter),
+    next: over ? 'See result' : 'Next hand',
+  };
+}
+
+export function gameOverLine(scores: [number, number], winner: 0 | 1): string {
+  return `${sideName(winner)} win the game, ${num(scores[winner] as number)} to ${num(scores[winner === 0 ? 1 : 0])}.`;
+}
+
+export function scoreSheetRow(r: HandResult): { hand: string; bid: string; result: string; us: string; them: string } {
+  const team = r.bidder % 2;
+  const change = (n: number): string => (n === 0 ? 'no change' : signed(n));
+  return {
+    hand: String(r.number),
+    bid: `${seatName(r.bidder)} bid ${bidName(r.bid)} ${trumpPhrase(r.trump)}${r.mode === 'together' ? '' : ', alone'}`,
+    result: r.letGo ? 'let go' : (r.points[team] as number) > 0 ? 'made' : 'set',
+    us: `${num(r.scoresAfter[0])} (${change(r.points[0])})`,
+    them: `${num(r.scoresAfter[1])} (${change(r.points[1])})`,
+  };
+}
+
+const scoreSentence = (scores: [number, number]): string => `Us ${num(scores[0])}, Them ${num(scores[1])}`;
+
+/** The seat that holds the bid so far: the bidder, or while bidding the one whose call is the highest. */
+function bidderOf(view: SeatView): Seat | null {
+  if (view.bidder !== null) return view.bidder;
+  if (view.bid === null) return null;
+  const index = view.calls.findIndex((call) => call === view.bid);
+  return index < 0 ? null : (index as Seat);
+}
+
+export function whereThingsStand(view: SeatView): string {
+  const holder = bidderOf(view);
+  let middle = 'No bid yet.';
+  if (view.bid !== null && holder !== null) {
+    const trump = view.trump === null ? '' : ` ${trumpPhrase(view.trump)}`;
+    const alone = view.mode === 'card' || view.mode === 'alone' ? ', alone' : '';
+    middle = `${seatName(holder)} bid ${bidName(view.bid)}${trump}${alone}.`;
+  }
+  let last: string;
+  if (view.phase === 'gameOver') last = 'The game is over.';
+  else if (view.phase === 'handEnd') last = 'The hand is over.';
+  else if (view.phase === 'trickEnd') {
+    const winner = view.tricks[view.tricks.length - 1]?.winner;
+    last = winner === null || winner === undefined ? 'The trick is over.' : `${seatName(winner)} won the trick.`;
+  } else last = view.toAct === null || view.toAct === 0 ? 'Your turn.' : `${seatName(view.toAct)}'s turn.`;
+  return `${scoreSentence(view.scores)}. ${middle} ${last}`;
+}
+export const TAP_TO_CARRY_ON = 'Tap to carry on.';
+
+/** The calls, trump, mode, cards changing hands, the talk and the decision, each only when it has happened. */
+function setupLines(view: SeatView): string[] {
+  const lines: string[] = [];
+  for (let i = 1; i <= 4; i++) {
+    const seat = ((view.dealer + i) % 4) as Seat;
+    const call = view.calls[seat];
+    if (call === null || call === undefined) continue;
+    const forced = view.forced && seat === view.dealer && call !== 'pass';
+    lines.push(`${seatName(seat)} ${callText(call)}${forced ? ', as the dealer must' : ''}.`);
+  }
+  const bidder = view.bidder;
+  if (bidder !== null && view.trump !== null) {
+    const partner = partnerOf(bidder);
+    lines.push(`${seatName(bidder)} named ${trumpName(view.trump)}.`);
+    if (view.trump === NO_TRUMP) {
+      const leader = firstLeader(bidder, view.trump, view.settings);
+      lines.push(`${doing(leader, 'lead', 'leads')}.`);
+    } else if (view.trump === 3) lines.push(MUST_PLAY_CLUBS);
+    if (view.mode === 'together') lines.push(`${doing(bidder, 'bring', 'brings')} ${seatName(partner)} along.`);
+    else if (view.mode === 'card') {
+      lines.push(`${doing(bidder, 'take a card', 'takes a card')}. ${doing(partner, 'sit out', 'sits out')}.`);
+    } else if (view.mode === 'alone') {
+      lines.push(`${doing(bidder, 'play alone', 'plays alone')}. ${doing(partner, 'sit out', 'sits out')}.`);
+    }
+    if (view.myDiscard !== null) lines.push(`You discarded the ${cardPhrase(view.myDiscard)}.`);
+    if (view.handedOver !== null) {
+      lines.push(
+        bidder === 0
+          ? `${seatName(partner)} handed you the ${cardPhrase(view.handedOver)}.`
+          : `You handed ${seatName(bidder)} the ${cardPhrase(view.handedOver)}.`,
+      );
+    }
+  }
+  if (view.opinionBy !== null && view.opinion !== null) lines.push(opinionSaid(view.opinionBy, view.opinion));
+  if (view.decisionBy !== null && view.letGo !== null) lines.push(decisionSaid(view.decisionBy, !view.letGo));
+  return lines;
+}
+
+export function thisHandLines(view: SeatView): string[] {
+  const lines = setupLines(view);
+  view.tricks.forEach((trick, index) => {
+    if (trick.winner === null) return;
+    const seats = trickSeats(trick, view.sittingOut);
+    const played = trick.cards.map((card, i) => {
+      const seat = seats[i] as Seat;
+      return `${seatName(seat)}${i === 0 ? ' led' : ''} ${cardShort(card)}`;
+    });
+    lines.push(`Trick ${index + 1}: ${played.join(', ')}. ${seatName(trick.winner)} won.`);
+  });
+  return lines;
+}
+
+/** Everything that has happened in the hand, in the order it happened, one line for each event. */
+function handEvents(view: SeatView): string[] {
+  const lines = setupLines(view);
+  for (const trick of view.tricks) {
+    const seats = trickSeats(trick, view.sittingOut);
+    trick.cards.forEach((card, i) => {
+      lines.push(`${seatName(seats[i] as Seat)} ${i === 0 ? 'led' : 'played'} the ${cardPhrase(card)}.`);
+    });
+    if (trick.winner !== null) lines.push(`${seatName(trick.winner)} won the trick.`);
+  }
+  const r = view.result;
+  if (r !== null) {
+    const decided = view.tricks.filter((trick) => trick.winner !== null);
+    const lastWinner = r.letGo ? null : (decided[decided.length - 1]?.winner ?? null);
+    const words = resultWords(r, lastWinner);
+    lines.push(`${words.bidding}.`, `${words.other}.`);
+    if (words.tie !== null) lines.push(`${words.tie}.`);
+    const winner = gameWinner(r.scoresAfter);
+    if (winner !== null) lines.push(gameOverLine(r.scoresAfter, winner));
+  }
+  return lines;
+}
+
+/** What changed between two views, for the status line and the announcer. */
+export function happened(before: SeatView | null, view: SeatView): string[] {
+  const fresh = before === null || before.handNumber !== view.handNumber;
+  const known = fresh ? 0 : handEvents(before).length;
+  const news = handEvents(view).slice(known);
+  return fresh ? [`Hand ${view.handNumber}. ${seatName(view.dealer)} dealt.`, ...news] : news;
+}
+
+export const SETTING_LABELS = {
+  lowestBid: 'Lowest bid',
+  noTrumpLead: 'Who leads at no trump',
+  left: "The player to the bidder's left",
+  bidder: 'The bidder',
+  speed: 'Game speed',
+  speeds: { relaxed: 'Relaxed', normal: 'Normal', fast: 'Fast' },
+  nextHand: 'applies from the next hand',
+};
+
+export const FALLBACK_LINE = 'The computer players are using their simpler method on this device.';
+export const CANNOT_SAVE_LINE = 'Games cannot be saved on this device.';
+export const versionLine = (version: string): string => `Version ${version}`;
+
+export const HAND_OVER_RULE =
+  'When you take a card, your partner hands you their highest trump, or failing that their highest card (an ace first), and sits out.';
+export const SAFARI_LIMITS = [
+  'In Safari on iPhone, iPad or Mac, a game played in a browser tab can be deleted by Safari after about a week without a visit. Adding the app to the home screen, or to the Dock on a Mac, is what keeps a game.',
+  'A game begun in Safari does not appear in the home-screen app. They are separate.',
+];
+
+export const settingsLine = (settings: Settings): string =>
+  `${SETTING_LABELS.lowestBid}: ${settings.lowestBid}. ${SETTING_LABELS.noTrumpLead}: ${lowered(settings.noTrumpLead === 'left' ? SETTING_LABELS.left : SETTING_LABELS.bidder)}.`;
+
+export function differentRulesLine(hand: Settings, current: Settings): string | null {
+  if (hand.lowestBid === current.lowestBid && hand.noTrumpLead === current.noTrumpLead) return null;
+  return `The hand in progress started under different rules. ${settingsLine(hand)} Your changes apply from the next hand.`;
+}
+
+export const abandonLine = (scores: [number, number]): string =>
+  `Start a new game? The game in progress will be abandoned at ${scoreSentence(scores)}.`;
+export const chosenTrump = (trump: Trump): string => `You named ${trumpName(trump)}.`;
+
+export const LABELS = {
+  title: 'Pepper',
+  newGame: 'New game',
+  continueGame: 'Continue game',
+  howToPlay: 'How to play',
+  settings: 'Settings',
+  thisHand: 'This hand',
+  scoreSheet: 'Score sheet',
+  home: 'Home',
+  menu: 'Menu',
+  close: 'Close',
+  back: 'Back',
+  carryOn: 'Carry on',
+  skipToResult: 'Skip to result',
+  startNewGame: 'Start a new game',
+  keepPlaying: 'Keep playing',
+  playAlone: 'Play alone',
+  nameTrump: 'Name trump.',
+  noHandsYet: 'No hands have been scored yet.',
+  nothingYet: 'Nothing has happened yet in this hand.',
+  sittingOut: 'You are sitting out this hand.',
+};
