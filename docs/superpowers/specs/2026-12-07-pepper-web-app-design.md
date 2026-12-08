@@ -601,7 +601,7 @@ These were the designer's wording or fill-ins, shown to the owner in a full play
 9. The oldest supported devices (section 3).
 10. The owner runs the ten-minute phone check in 11.2 on their own iPhone or iPad, because the builder has no iPhone.
 11. Extras beyond what was asked: the "This hand" panel, the hand-by-hand score sheet, the game speed setting, the stakes written under each choice, and confirmation before a pepper bid, a discard or a hand-over.
-12. The computer partner takes a card when the numbers say it is the better play. The planning trial of 7.5 found that it is usual at every level: on about 82% of its bids of 3, 89% of 4, 97% of 5 and nearly every little pepper. Counting big pepper, which is always played alone, the human can expect to sit out roughly one hand in four or five. How often it happens is reported (7.5), because each time it does the human sits out a hand.
+12. The computer partner takes a card when the numbers say it is the better play. The planning trial of 7.5 found that it is usual at every level: on about 82% of its bids of 3, 89% of 4, 97% of 5 and nearly every little pepper. Counting big pepper, which is always played alone, the human can expect to sit out roughly one hand in four or five. The owner has seen these figures and keeps this: at their own table the bidder almost always asks for a card. How often it happens is reported (7.5), because each time it does the human sits out a hand.
 13. The approach, the tools, and the two kinds of computer player (sections 4, 7, 8).
 14. Everything listed as a non-goal in section 2.
 
