@@ -1,0 +1,86 @@
+// e2e/helpers.ts
+import type { Page } from '@playwright/test';
+import type { GameState } from '../src/engine/index.ts';
+
+/** Puts a prepared game in storage before the app starts, then opens the app. Call it once per test. */
+export async function openWith(page: Page, game: GameState, query = '?pace=off'): Promise<void> {
+  await page.addInitScript(
+    ([key, value]: string[]) => {
+      // Only on the first load, so that a reload finds what the app itself saved.
+      if (sessionStorage.getItem('pepper-test:seeded') === null) {
+        sessionStorage.setItem('pepper-test:seeded', '1');
+        localStorage.setItem(key!, value!);
+      }
+    },
+    ['pepper:save', JSON.stringify({ v: 1, game })],
+  );
+  await page.goto('./' + query);
+}
+
+/** Collects what spec 11.1 item 5 forbids: console errors, page errors, and requests outside the app's folder. */
+export function watch(page: Page, baseURL: string) {
+  const problems: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console error: ${message.text()}`);
+  });
+  page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+  page.on('request', (request) => {
+    if (!request.url().startsWith(baseURL)) problems.push(`request outside the app's folder: ${request.url()}`);
+  });
+  return problems;
+}
+
+export type Waiting = 'over' | 'carry-on' | 'result' | 'bid' | 'declare' | 'handover' | 'decide' | 'play' | 'skip';
+
+/** Waits until the app wants something from the human, and says what. */
+export async function waiting(page: Page): Promise<Waiting> {
+  const found = await page.waitForFunction(() => {
+    const has = (selector: string) => document.querySelector(selector) !== null;
+    if (has('[data-testid="game-over"]')) return 'over';
+    if (has('[data-testid="carry-on"]')) return 'carry-on';
+    if (has('[data-testid="result-panel"]')) return 'result';
+    if (has('[data-testid="bid-panel"]')) return 'bid';
+    if (has('[data-testid="declare-trump"]')) return 'declare';
+    if (has('[data-testid="handover-panel"]')) return 'handover';
+    if (has('[data-testid="decide-panel"]')) return 'decide';
+    if (has('[data-testid="hand"] [data-state="playable"]')) return 'play';
+    if (has('[data-testid="hand"] .btn')) return 'skip';
+    return null;
+  });
+  return (await found.jsonValue()) as Waiting;
+}
+
+/**
+ * The scripted human: passes when it may and otherwise makes the lowest bid, names the first trump, brings
+ * its partner along, hands over its first card, always plays the hand, and plays its first playable card.
+ */
+export async function humanStep(page: Page): Promise<Waiting> {
+  const kind = await waiting(page);
+  const centre = page.getByTestId('centre');
+  const hand = page.getByTestId('hand');
+  if (kind === 'carry-on') await centre.getByRole('button', { name: 'Carry on' }).click();
+  else if (kind === 'result') await centre.getByRole('button').click();
+  else if (kind === 'bid') await centre.getByRole('button').first().click();
+  else if (kind === 'declare') {
+    await centre.getByRole('button').first().click();
+    await centre.getByRole('button', { name: 'Bring partner along' }).click();
+  } else if (kind === 'handover') {
+    await hand.getByRole('button').first().click();
+    await centre.getByRole('button').click();
+  } else if (kind === 'decide') await centre.getByRole('button', { name: /^Play the hand/ }).click();
+  else if (kind === 'play') await hand.locator('[data-state="playable"]').first().click();
+  else if (kind === 'skip') {
+    await hand.getByRole('button', { name: 'Skip to result' }).click();
+    await page.getByTestId('result-panel').waitFor();
+  }
+  return kind;
+}
+
+/** Plays on until `stop` is what the app is waiting for. */
+export async function playUntil(page: Page, stop: Waiting, limit = 3000): Promise<void> {
+  for (let i = 0; i < limit; i++) {
+    if ((await waiting(page)) === stop) return;
+    await humanStep(page);
+  }
+  throw new Error(`Never reached "${stop}".`);
+}
