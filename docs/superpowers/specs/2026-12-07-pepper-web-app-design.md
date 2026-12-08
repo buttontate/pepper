@@ -336,6 +336,8 @@ Phone-first, upright. A plain card-table look with original artwork: cards drawn
 
 *The owner's decision, 2026-12-08: every card, in the hand and in the trick, has the proportions of a poker-size playing card, 5 wide to 7 high, and every word on it — rank, suit, bower word, "led", "wins", the mark of a card from North — lies wholly on the card. Details: `2026-12-08-card-shape-design.md`.*
 
+*The owner's decision, 2026-12-08: the Midnight look, a navy room with seat tiles in team colours, call buttons coloured by kind, a D dealer token and a bid to beat that stands out. Details: `2026-12-08-midnight-look-design.md`.*
+
 On wider screens the table is centred at a comfortable width. A phone on its side gets its own arrangement of the same parts and must be playable without scrolling.
 
 ### 6.7 Accessibility
