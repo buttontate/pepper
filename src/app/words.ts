@@ -494,3 +494,21 @@ export const LABELS = {
   nothingYet: 'Nothing has happened yet in this hand.',
   sittingOut: 'You are sitting out this hand.',
 };
+
+// ---------------------------------------------------------------------------
+// The table
+// ---------------------------------------------------------------------------
+
+/** Said after the score on the strip, so that its spoken name says what it opens. */
+export const SCORE_STRIP_OPENS = `. ${LABELS.scoreSheet}`;
+/** What a row of card backs says: the number of cards a computer player holds. */
+export const cardsHeld = (count: number): string => `${count} ${count === 1 ? 'card' : 'cards'}`;
+export const LED_WORD = 'led';
+export const WINS_WORD = 'wins';
+/** The spoken name of a card in the trick: whose it is, what it is, and whether it led or is winning. */
+export function trickCardName(seat: Seat, card: Card, trump: Trump | null, led: boolean, wins: boolean): string {
+  return `${seatName(seat)}: ${cardName(card, trump)}${led ? `, ${LED_WORD}` : ''}${wins ? `, ${WINS_WORD}` : ''}`;
+}
+/** The small mark on the card North handed over, and the words added to its spoken name. */
+export const FROM_NORTH_MARK = 'N';
+export const fromNorthName = (name: string): string => `${name}, from North`;

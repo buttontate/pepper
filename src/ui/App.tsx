@@ -3,6 +3,7 @@ import type { Controller } from '../app/controller.ts';
 import { LABELS } from '../app/words.ts';
 import { Home } from './Home.tsx';
 import { NewGameSheet, Sheet } from './Sheets.tsx';
+import { Table } from './Table.tsx';
 
 type Panel = 'menu' | 'thisHand' | 'scoreSheet' | 'howToPlay' | 'settings' | 'newGame' | null;
 
@@ -32,6 +33,15 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
           onContinue={() => controller.continueGame()}
           onHowToPlay={() => setPanel('howToPlay')}
           onSettings={() => setPanel('settings')}
+        />
+      )}
+      {snap.screen === 'table' && snap.view !== null && (
+        <Table
+          snap={snap}
+          controller={controller}
+          covered={panel !== null}
+          onMenu={() => setPanel('menu')}
+          onScoreSheet={() => setPanel('scoreSheet')}
         />
       )}
       {panel === 'newGame' && snap.view !== null && (
