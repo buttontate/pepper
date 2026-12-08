@@ -2,6 +2,7 @@
 // It contains no rules: what is legal is read from the human's view, and the engine does the rest.
 import {
   applyAction,
+  decisionSeed,
   newGame as dealNewGame,
   setSettings as changeRules,
   viewFor,
@@ -90,6 +91,13 @@ export function createController(deps: ControllerDeps): Controller {
   let cannotSave = false;
   let notice: string | null = null;
   let fixedSeedUsed = false;
+  let timer: number | null = null;
+  let thinking: Seat | null = null;
+  /** Identifies the one answer from a computer player that may still be used; any change voids it. */
+  let pendingAsk: object | null = null;
+  let skipping = false;
+  /** True from the tap on "Next hand" until the hand is dealt. */
+  let dealing = false;
   const listeners = new Set<() => void>();
 
   // Home can say at once when the device refuses storage.
@@ -130,7 +138,7 @@ export function createController(deps: ControllerDeps): Controller {
       prefs,
       paused: false,
       waitingForTap: false,
-      thinking: null,
+      thinking,
       cannotSave,
       botsFellBack: deps.bots.fellBack(),
       notice,
@@ -138,9 +146,75 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   let snapshot = build();
-  function changed(): void {
+  function publish(): void {
     snapshot = build();
     for (const listener of [...listeners]) listener();
+  }
+
+  /** Every change cancels the pending timer, publishes, and then sets the next timer (at most one at a time). */
+  function changed(): void {
+    if (timer !== null) deps.timers.clear(timer);
+    timer = null;
+    pendingAsk = null;
+    thinking = null;
+    publish();
+    schedule();
+  }
+
+  const delays = (): { bot: number; trick: number } =>
+    deps.pace === 'off' || skipping ? { bot: 0, trick: 0 } : PACE[prefs.speed];
+
+  function schedule(): void {
+    if (game === null || screen !== 'table' || dealing) return;
+    const phase = game.hand.phase;
+    if (phase === 'handEnd' || phase === 'gameOver') {
+      skipping = false;
+      return;
+    }
+    if (phase === 'trickEnd') {
+      timer = deps.timers.set(delays().trick, () => {
+        timer = null;
+        if (game !== null) step(game, { type: 'continue' });
+      });
+      return;
+    }
+    const seat = viewFor(game, 0).toAct;
+    if (seat === null || seat === 0) return;
+    timer = deps.timers.set(delays().bot, () => {
+      timer = null;
+      askBot(seat);
+    });
+  }
+
+  /** Applies an action the engine must accept, whoever it is for; the engine's refusal is not shown. */
+  function step(state: GameState, action: Action): boolean {
+    try {
+      game = applyAction(state, action);
+    } catch {
+      return false;
+    }
+    persist();
+    changed();
+    return true;
+  }
+
+  function askBot(seat: Seat): void {
+    if (game === null) return;
+    const asked = game;
+    const token = {};
+    pendingAsk = token;
+    thinking = seat;
+    publish();
+    void deps.bots.ask(viewFor(asked, seat), decisionSeed(asked, seat), asked.turn).then((answer) => {
+      if (pendingAsk !== token || game !== asked) return;
+      if (step(asked, answer)) return;
+      // A computer player can never stop the game: an answer the engine refuses is replaced (spec 8.2).
+      const first = viewFor(asked, seat).legal[0];
+      if (first === undefined || !step(asked, first)) {
+        thinking = null;
+        publish();
+      }
+    });
   }
 
   const isLegal = (state: GameState, action: Action): boolean => {
@@ -149,7 +223,7 @@ export function createController(deps: ControllerDeps): Controller {
   };
 
   function run(actions: Action[]): void {
-    if (game === null || screen !== 'table') return;
+    if (game === null || screen !== 'table' || dealing) return;
     try {
       let next = game;
       for (const action of actions) {
@@ -163,6 +237,8 @@ export function createController(deps: ControllerDeps): Controller {
     persist();
     changed();
   }
+
+  schedule();
 
   return {
     getSnapshot: () => snapshot,
@@ -178,6 +254,7 @@ export function createController(deps: ControllerDeps): Controller {
       game = dealNewGame({ seed, settings: prefs.settings, human: 0 });
       screen = 'table';
       notice = null;
+      skipping = false;
       persist();
       changed();
     },
@@ -188,13 +265,41 @@ export function createController(deps: ControllerDeps): Controller {
     },
     act: (action) => run([action]),
     actAll: (actions) => run(actions),
-    nextHand() {},
-    skipToResult() {},
+    nextHand() {
+      if (game === null || screen !== 'table' || dealing || game.hand.phase !== 'handEnd') return;
+      const waiting = game;
+      const deal = (): void => {
+        dealing = false;
+        if (game === waiting) step(waiting, { type: 'continue' });
+        else changed();
+      };
+      if (deps.atSafePoint === undefined) {
+        step(waiting, { type: 'continue' });
+        return;
+      }
+      dealing = true;
+      changed();
+      let settled: Promise<void>;
+      try {
+        settled = Promise.resolve(deps.atSafePoint('deal'));
+      } catch {
+        settled = Promise.resolve(); // A hook that throws counts as settled; the deal goes on.
+      }
+      void settled.then(deal, deal);
+    },
+    skipToResult() {
+      if (game === null || screen !== 'table' || dealing) return;
+      const phase = game.hand.phase;
+      if (viewFor(game, 0).sittingOut !== 0 || phase === 'handEnd' || phase === 'gameOver') return;
+      skipping = true;
+      changed();
+    },
     carryOn() {},
     pause() {},
     resume() {},
     goHome() {
       screen = 'home';
+      skipping = false;
       if (game !== null && game.hand.phase === 'gameOver') {
         game = null;
         clearGame(deps.storage);
