@@ -44,4 +44,4 @@ One line for each phone, each time the check is made.
 
 | Date | Phone and system version | App version | Steps that passed | What did not match |
 | ---- | ------------------------ | ----------- | ----------------- | ------------------ |
-| 2026-12-08 | The owner's phone (model and version to add) | 0.1.0 | 1 to 7 | None. Asked that the partner's opinion stand out: a speech bubble from 0.1.1 |
+| 2026-12-08 | The owner's phone (model not given) | 0.1.0, then 0.1.1 | 1 to 8 | None. Asked that the partner's opinion stand out: a speech bubble from 0.1.1, which arrived as step 8 expects |
