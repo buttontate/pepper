@@ -1,11 +1,28 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Controller } from '../app/controller.ts';
-import { LABELS } from '../app/words.ts';
+import type { SeatView } from '../engine/index.ts';
+import { LABELS, happened } from '../app/words.ts';
 import { Home } from './Home.tsx';
 import { NewGameSheet, Sheet } from './Sheets.tsx';
 import { Table } from './Table.tsx';
 
 type Panel = 'menu' | 'thisHand' | 'scoreSheet' | 'howToPlay' | 'settings' | 'newGame' | null;
+
+/** Says what just happened, once, in a live region that draws nothing. */
+function Announcer({ controller }: { controller: Controller }) {
+  const snap = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+  const [seen, setSeen] = useState<{ view: SeatView | null; text: string }>({ view: snap.view, text: '' });
+  if (seen.view !== snap.view) {
+    const view = snap.view;
+    const lines = view === null ? [] : happened(seen.view, view);
+    setSeen({ view, text: lines.length > 0 ? lines.join(' ') : seen.text });
+  }
+  return (
+    <div className="visually-hidden" aria-live="polite" data-testid="announcer">
+      {seen.text}
+    </div>
+  );
+}
 
 export function App({ controller, homeNotes }: { controller: Controller; homeNotes: ReactNode }) {
   const snap = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
@@ -24,6 +41,7 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
 
   return (
     <div className="app">
+      <Announcer controller={controller} />
       {snap.screen === 'home' && (
         <Home
           snap={snap}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { cardCode, sortHand, type Card, type Seat, type SeatView } from '../engine/index.ts';
 import type { Controller, Snapshot } from '../app/controller.ts';
 import {
@@ -7,6 +7,7 @@ import {
   LED_WORD,
   MUST_PLAY_CLUBS,
   SCORE_STRIP_OPENS,
+  TAP_TO_CARRY_ON,
   WINS_WORD,
   cardsHeld,
   promptLine,
@@ -20,7 +21,16 @@ import {
 } from '../app/words.ts';
 import { CardFace, Hand, type CardState } from './Card.tsx';
 import { draftActions, startDraft, type Draft } from './draft.ts';
-import { BidPanel, DeclarePanel, DecidePanel, HandOverPanel, StoryPanel } from './Panels.tsx';
+import {
+  BidPanel,
+  CarryOnPanel,
+  DeclarePanel,
+  DecidePanel,
+  GameOverPanel,
+  HandOverPanel,
+  ResultPanel,
+  StoryPanel,
+} from './Panels.tsx';
 
 export interface TableProps {
   snap: Snapshot;
@@ -121,6 +131,7 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
     return playFor(card) === undefined ? 'dimmed' : 'playable';
   };
   const onTap = (card: Card) => {
+    if (snap.waitingForTap) return;
     if (discarding) {
       setDraftState({ ...draft, discard: card });
       return;
@@ -133,8 +144,19 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
     if (action !== undefined) controller.act(action);
     else if (view.phase === 'play') setRefused({ view, card });
   };
-  const prompt = refused !== null && refused.view === view ? whyNotPlayable(view, refused.card) : promptLine(view);
-  const showTrick = view.phase === 'play' || view.phase === 'trickEnd';
+  const prompt = snap.waitingForTap
+    ? TAP_TO_CARRY_ON
+    : refused !== null && refused.view === view
+      ? whyNotPlayable(view, refused.card)
+      : promptLine(view);
+  // A tap anywhere on the table, except the strip and the panel's own button, carries a picked-up game on.
+  const onTableTap = (event: MouseEvent) => {
+    if (!snap.waitingForTap) return;
+    if ((event.target as Element).closest('.strip, [data-testid="carry-on"]') !== null) return;
+    controller.carryOn();
+  };
+  const sitsOutUnfinished = view.sittingOut === view.seat && view.phase !== 'handEnd' && view.phase !== 'gameOver';
+  const showTrick = !snap.waitingForTap && (view.phase === 'play' || view.phase === 'trickEnd');
   const sendDeclaration = (final: Draft = draft) => {
     const actions = draftActions(view, final);
     if (actions !== null) controller.actAll(actions);
@@ -146,7 +168,19 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
   const beforeLead = ['bidding', 'trump', 'partner', 'discard', 'handover', 'opinion', 'decision'].includes(view.phase);
   const handTrump = declaring ? (draft.trump ?? view.trump) : view.trump;
   let panel = null;
-  if (mine && view.phase === 'bidding') panel = <BidPanel view={view} onCall={(a) => controller.act(a)} />;
+  if (snap.waitingForTap) {
+    panel = <CarryOnPanel view={view} notice={snap.notice} onCarryOn={() => controller.carryOn()} />;
+  } else if (view.phase === 'gameOver') {
+    panel = (
+      <GameOverPanel
+        view={view}
+        onNewGame={() => controller.newGame()}
+        onScoreSheet={onScoreSheet}
+        onHome={() => controller.goHome()}
+      />
+    );
+  } else if (view.phase === 'handEnd') panel = <ResultPanel view={view} onNext={() => controller.nextHand()} />;
+  else if (mine && view.phase === 'bidding') panel = <BidPanel view={view} onCall={(a) => controller.act(a)} />;
   else if (declaring) {
     panel = <DeclarePanel view={view} draft={draft} onDraft={setDraftState} onConfirm={sendDeclaration} />;
   } else if (handingOver) panel = <HandOverPanel card={picked} onConfirm={sendHandOver} />;
@@ -154,7 +188,7 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
   else if (beforeLead) panel = <StoryPanel view={view} />;
 
   return (
-    <div className="table" data-testid="table" data-phase={view.phase} data-covered={covered}>
+    <div className="table" data-testid="table" data-phase={view.phase} data-covered={covered} onClick={onTableTap}>
       <div className="strip" data-region="strip">
         <button type="button" className="strip-score" data-testid="score-strip" onClick={onScoreSheet}>
           {scoreLine(view.scores)}
@@ -183,14 +217,22 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet }: Table
         <p className="trump-line" data-testid="trump-line" data-region="trump">
           {trumpLine(view)}
         </p>
-        <Hand
-          cards={sortHand(view.hand, handTrump)}
-          trump={handTrump}
-          stateOf={stateOf}
-          selected={discarding ? draft.discard : handingOver ? picked : null}
-          fromPartner={view.bidder === 0 ? view.handedOver : null}
-          onTap={onTap}
-        />
+        {sitsOutUnfinished ? (
+          <div className="hand" data-testid="hand" data-region="hand">
+            <button type="button" className="btn" onClick={() => controller.skipToResult()}>
+              {LABELS.skipToResult}
+            </button>
+          </div>
+        ) : (
+          <Hand
+            cards={sortHand(view.hand, handTrump)}
+            trump={handTrump}
+            stateOf={stateOf}
+            selected={discarding ? draft.discard : handingOver ? picked : null}
+            fromPartner={view.bidder === 0 ? view.handedOver : null}
+            onTap={onTap}
+          />
+        )}
         <p className="prompt" data-testid="prompt" data-region="prompt">
           {prompt}
         </p>

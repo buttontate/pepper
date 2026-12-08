@@ -14,11 +14,15 @@ import {
   chosenTrump,
   decideOptions,
   discardButton,
+  gameOverLine,
   handOverButton,
   pepperConfirm,
+  resultWords,
+  scoreLine,
   thisHandLines,
   trumpButton,
   trumpNote,
+  whereThingsStand,
 } from '../app/words.ts';
 import type { Draft } from './draft.ts';
 
@@ -223,6 +227,76 @@ export function StoryPanel({ view }: { view: SeatView }) {
   return (
     <div className="panel" data-testid="story">
       <Lines lines={thisHandLines(view).slice(-3)} />
+    </div>
+  );
+}
+
+export function ResultPanel({ view, onNext }: { view: SeatView; onNext(): void }) {
+  const result = view.result;
+  if (result === null) return null;
+  const lastWinner = [...view.tricks].reverse().find((trick) => trick.winner !== null)?.winner ?? null;
+  const words = resultWords(result, lastWinner);
+  return (
+    <div className="panel" data-testid="result-panel">
+      <Lines lines={[words.bidding, words.other, ...(words.tie === null ? [] : [words.tie])]} />
+      <p className="panel-text">
+        <strong>{words.totals}</strong>
+      </p>
+      <div className="panel-row">
+        <button type="button" className="choice primary" onClick={onNext}>
+          {words.next}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export interface GameOverPanelProps {
+  view: SeatView;
+  onNewGame(): void;
+  onScoreSheet(): void;
+  onHome(): void;
+}
+
+export function GameOverPanel({ view, onNewGame, onScoreSheet, onHome }: GameOverPanelProps) {
+  return (
+    <div className="panel" data-testid="game-over">
+      {view.winner !== null && <p className="panel-text">{gameOverLine(view.scores, view.winner)}</p>}
+      <p className="panel-text">
+        <strong>{scoreLine(view.scores)}</strong>
+      </p>
+      <div className="panel-row">
+        <button type="button" className="choice primary" onClick={onNewGame}>
+          {LABELS.newGame}
+        </button>
+        <button type="button" className="choice" onClick={onScoreSheet}>
+          {LABELS.scoreSheet}
+        </button>
+        <button type="button" className="choice" onClick={onHome}>
+          {LABELS.home}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function CarryOnPanel({
+  view,
+  notice,
+  onCarryOn,
+}: {
+  view: SeatView;
+  notice: string | null;
+  onCarryOn(): void;
+}) {
+  return (
+    <div className="panel" data-testid="carry-on">
+      <Lines lines={[...(notice === null ? [] : [notice]), whereThingsStand(view)]} />
+      <div className="panel-row">
+        <button type="button" className="choice primary" onClick={onCarryOn}>
+          {LABELS.carryOn}
+        </button>
+      </div>
     </div>
   );
 }
