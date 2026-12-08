@@ -4,7 +4,9 @@ Spec 11.1 item 9: the built app is loaded, and a card played, in Chromium 100 an
 exist only in release 1.19.2 of Playwright, which lives in `old-browsers/`, apart from the rest of the project.
 
 To run it: build the app (`npm run build`), then in `old-browsers/` run `npm ci` and `node smoke.mjs ../dist`.
-The last line it prints is the result. On GitHub the workflow "Oldest supported browsers" does the same inside
+The last line it prints is the result. On Windows, run `npm ci` with `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` (the browser
+download it starts fails without a word under Node 26), unpack the two browser archives by hand into a folder, and
+point `PLAYWRIGHT_BROWSERS_PATH` at that folder when running `node smoke.mjs` (plan 4, Task 10, Step 3 gives the steps). On GitHub the workflow "Oldest supported browsers" does the same inside
 the container image of that release.
 
 Add one row for every run, newest last. If the browsers cannot be obtained, add a row that says so and why:
@@ -16,4 +18,4 @@ that engine the script first sees the "too old" line, as it should, then supplie
 
 | Date | Where it ran | Engines | Result |
 |---|---|---|---|
-| 2026-12-08 | Windows 11, Node 26 | Chromium 100.0.4863.0, WebKit 15.4 | Not run yet: downloading the two browsers waits on the owner's OK. The GitHub workflow "Oldest supported browsers" runs it inside the container image of release 1.19.2 |
+| 2026-12-08 | Windows 11, Node 26 | Not obtained yet | Not run yet: downloading the two browsers waits on the owner's OK. The GitHub workflow "Oldest supported browsers" runs it inside the container image of release 1.19.2 |
