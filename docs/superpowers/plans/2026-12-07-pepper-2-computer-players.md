@@ -1923,7 +1923,7 @@ Expected: FAIL: `./search.ts` and `./fair.ts` do not exist.
 
 **`fairPosition(i)`** is a decision of kind `KINDS[i % 8]` with more than one legal action, reached by version 1 playing every seat of `newGame({ seed, settings, human })` with `seed = gateSeed('fair', i)`. Draw from `rngFromSeed(seed)`, in this order: the settings, `COMBOS[nextBelow(rng, 4)]`; the human, seat 0 when `nextBelow(rng, 2)` is 0, else null; and how many such decisions to pass over first: `nextBelow(rng, 12)` for a card to play, `nextBelow(rng, 4)` for a bid, none otherwise. When the kind wanted is a discard or a hand-over, every bidder is made to take a card.
 
-**`rearranged(g, seat, rng)`** is a copy of the state in which every card `seat` cannot see has been moved: the other seats' hands, `hand.setAside`, and `hand.discard` unless `seat` is the bidder. Put them in one list, `shuffle(rng, list)`, and deal them back in the same sizes, each hand sorted by card number.
+**`rearranged(g, seat, rng)`** is a copy of the state in which every card `seat` cannot see has been moved: the other seats' hands, `hand.setAside`, and `hand.discard` unless `seat` is the bidder. Put them in one list, `shuffle(rng, list)`, and deal them back in the same sizes, each hand sorted by card number. When a card was handed over and `seat` is on the other team from the bidder, `hand.handedOver` then becomes a card of the bidder's new hand, drawn with `nextBelow(rng, n)` after the deal.
 
 **`checkFair(i)`** rearranges `fairPosition(i)` with `rngFromNumber(i)` and compares, as JSON, the two views and the two answers of the harness's `simulation()` player (Task 9), each asked with its own `decisionSeed`. `moved` says whether the rearranged hand differs from the original at all.
 

@@ -65,6 +65,10 @@ export function rearranged(g: GameState, seat: Seat, rng: RngState): GameState {
   h.hands = h.hands.map((cards, s) => (s === seat ? cards : take(cards.length)));
   h.setAside = take(h.setAside.length);
   if (hiddenDiscard) h.discard = pool[0]!;
+  if (h.handedOver !== null && seat !== h.bidder && seat !== ((h.bidder as Seat) + 2) % 4) {
+    const bidderHand = h.hands[h.bidder as Seat]!;
+    if (bidderHand.length > 0) h.handedOver = bidderHand[nextBelow(rng, bidderHand.length)]!;
+  }
   return out;
 }
 

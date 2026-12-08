@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { viewFor, type Seat } from '../../src/engine/index.ts';
+import { rngFromNumber, viewFor, type Seat } from '../../src/engine/index.ts';
 import { COUNTS } from '../seeds.ts';
-import { KINDS, checkFair, fairPosition } from './fair.ts';
+import { KINDS, checkFair, fairPosition, rearranged } from './fair.ts';
 
 /** Every field of a view, in alphabetical order. A new field must be looked at before it is added here. */
 const KEYS = [
@@ -49,5 +49,9 @@ describe('fair (7.5 gate 2)', () => {
     const checks = positions.map((_, i) => checkFair(i));
     expect(checks.filter((c) => !c.sameView || !c.sameDecision)).toEqual([]);
     expect(checks.filter((c) => c.moved).length).toBeGreaterThanOrEqual(COUNTS.fairPositions - 2);
+    const handedOverMoved = positions.filter(
+      (g, i) => rearranged(g, g.hand.toAct as Seat, rngFromNumber(i)).hand.handedOver !== g.hand.handedOver,
+    );
+    expect(handedOverMoved.length).toBeGreaterThanOrEqual(5); // the handed-over card is hidden from the other team, so it moves
   });
 });
