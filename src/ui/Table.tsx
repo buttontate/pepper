@@ -12,13 +12,13 @@ import {
   cardsHeld,
   dealsLine,
   promptLine,
-  scoreLine,
   seatLabel,
-  seatNotes,
+  seatNoteItems,
   seatSpeech,
   trickCardName,
   trickSeats,
-  trumpLine,
+  teamOf,
+  trumpLineParts,
   whyNotPlayable,
 } from '../app/words.ts';
 import { CardFace, Hand, type CardState } from './Card.tsx';
@@ -35,6 +35,7 @@ import {
   ResultPanel,
   StoryPanel,
 } from './Panels.tsx';
+import { ScoreSpans } from './ScoreSpans.tsx';
 
 export interface TableProps {
   snap: Snapshot;
@@ -62,7 +63,7 @@ export const SETTLE_MS = 400;
  * and the seat's backs fill up as its cards land.
  */
 function SeatBlock({ view, seat, deal }: { view: SeatView; seat: Seat; deal: DealTimeline | null }) {
-  const notes = seatNotes(view, seat);
+  const notes = seatNoteItems(view, seat);
   const said = seatSpeech(view, seat);
   const held = view.cardCounts[seat] ?? 0;
   const lands = deal?.lands[seat];
@@ -71,12 +72,22 @@ function SeatBlock({ view, seat, deal }: { view: SeatView; seat: Seat; deal: Dea
       className={`seat seat-${seat}`}
       data-testid={`seat-${seat}`}
       data-region="seat"
+      data-team={teamOf(seat)}
       data-turn={deal === null && view.toAct === seat}
     >
       <span className="seat-name">{seatLabel(seat)}</span>
       {notes.map((note) => (
-        <span key={note} className="seat-note">
-          {note}
+        <span key={note.kind} className="seat-note" data-note={note.kind}>
+          {note.kind === 'dealer' ? (
+            <>
+              <span className="dealer-button" aria-hidden="true">
+                D
+              </span>
+              <span className="visually-hidden">{note.text}</span>
+            </>
+          ) : (
+            note.text
+          )}
         </span>
       ))}
       {said !== null && (
@@ -100,6 +111,42 @@ function SeatBlock({ view, seat, deal }: { view: SeatView; seat: Seat; deal: Dea
         </span>
       )}
     </div>
+  );
+}
+
+/** Six slots between US and THEM: our tricks fill from the left, theirs from the right. The words carry the count. */
+function Tracker({ tricks }: { tricks: [number, number] }) {
+  return (
+    <span className="tracker" aria-hidden="true">
+      <span className="tr-label">Us</span>
+      {Array.from({ length: 6 }, (_, i) => (
+        <span key={i} className="slot" data-filled={i < tricks[0] ? 'us' : i >= 6 - tricks[1] ? 'them' : undefined} />
+      ))}
+      <span className="tr-label">Them</span>
+    </span>
+  );
+}
+
+function TrumpLine({ view }: { view: SeatView }) {
+  const parts = trumpLineParts(view);
+  return (
+    <p className="trump-line" data-testid="trump-line" data-region="trump">
+      {parts !== null && (
+        <>
+          <span className="trump-head">{parts.head}</span>
+          {parts.tricks !== null && (
+            <>
+              <span className="tl-dot"> · </span>
+              <span className="tl-tricks">
+                tricks: <span className="tl-us">Us {parts.tricks[0]}</span>,{' '}
+                <span className="tl-them">Them {parts.tricks[1]}</span>
+              </span>
+              <Tracker tricks={parts.tricks} />
+            </>
+          )}
+        </>
+      )}
+    </p>
   );
 }
 
@@ -255,11 +302,12 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
     <div className="table" data-testid="table" data-phase={view.phase} data-covered={covered} onClick={onTableTap}>
       <div className="strip" data-region="strip">
         <button type="button" className="strip-score" data-testid="score-strip" onClick={onScoreSheet}>
-          {scoreLine(view.scores)}
+          <ScoreSpans scores={view.scores} />
           <span className="visually-hidden">{SCORE_STRIP_OPENS}</span>
         </button>
         <span className="game-to">{GAME_TO}</span>
         <button type="button" className="strip-menu" data-testid="menu-button" onClick={onMenu}>
+          <span className="menu-icon" aria-hidden="true" />
           {LABELS.menu}
         </button>
       </div>
@@ -291,9 +339,7 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
       </div>
       <div className="area-side">
         <SeatBlock view={view} seat={0} deal={deal} />
-        <p className="trump-line" data-testid="trump-line" data-region="trump">
-          {trumpLine(view)}
-        </p>
+        <TrumpLine view={view} />
         {sitsOutUnfinished ? (
           <div className="hand" data-testid="hand" data-region="hand">
             <button

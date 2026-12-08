@@ -1,7 +1,20 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyAction, viewFor, type GameState } from '../engine/index.ts';
-import { bid, decide, discard, handover, opinion, partner, play, playCards, run, trump } from '../engine/testkit.ts';
+import { applyAction, gameFromDeal, viewFor, type GameState } from '../engine/index.ts';
+import {
+  DEAL_A,
+  bid,
+  decide,
+  discard,
+  handover,
+  opinion,
+  partner,
+  pass,
+  play,
+  playCards,
+  run,
+  trump,
+} from '../engine/testkit.ts';
 import {
   firstToSpeak,
   handScoredByNorth,
@@ -11,6 +24,7 @@ import {
   southMustFollow,
   southToLead,
 } from '../app/states.ts';
+import { trumpLine } from '../app/words.ts';
 import { SETTLE_MS } from './Table.tsx';
 import { renderTable } from './testkit.tsx';
 
@@ -250,5 +264,55 @@ describe('a double tap', () => {
     expect(centre()).not.toHaveAttribute('aria-disabled');
     fireEvent.click(three(), { detail: 0 });
     expect(fake.sent()).toEqual([['carryOn'], ['act', bid(0, 3)]]);
+  });
+});
+
+describe('the Midnight table (Midnight)', () => {
+  /** West deals, North bid 3 and East passed: South is to call. */
+  const westDeals = () => run(gameFromDeal({ hands: DEAL_A, dealer: 1 }), bid(2, 3), pass(3));
+  it('splits the strip score into team spans and keeps its words', () => {
+    renderTable(southToLead());
+    const strip = screen.getByTestId('score-strip');
+    expect(strip.textContent).toMatch(/^Us 0 · Them 0/);
+    expect(strip.querySelector('.score-us')).toHaveTextContent('Us 0');
+    expect(strip.querySelector('.score-them')).toHaveTextContent('Them 0');
+  });
+  it('marks each seat with its team, the dealer with a token that is still spoken, and the notes by kind', () => {
+    renderTable(westDeals());
+    const west = screen.getByTestId('seat-1');
+    expect(west).toHaveAttribute('data-team', 'them');
+    const token = west.querySelector('.dealer-button');
+    expect(token).toHaveTextContent('D');
+    expect(token).toHaveAttribute('aria-hidden', 'true');
+    expect(west.querySelector('.visually-hidden')).toHaveTextContent('dealer');
+    const north = screen.getByTestId('seat-2');
+    expect(north).toHaveAttribute('data-team', 'us');
+    expect(north.querySelector('[data-note="bid"]')).toHaveTextContent('bid 3');
+    expect(screen.getByTestId('seat-3').querySelector('[data-note="passed"]')).not.toBeNull();
+    expect(screen.getByTestId('seat-0')).toHaveAttribute('data-team', 'us');
+  });
+  it('shows the trump line as a chip and a tracker that is hidden from assistive technology', () => {
+    const game = midTrick();
+    renderTable(game);
+    const line = screen.getByTestId('trump-line');
+    const tracker = line.querySelector('.tracker')!;
+    expect(tracker).toHaveAttribute('aria-hidden', 'true');
+    const view = viewFor(game, 0);
+    expect(line.textContent!.replace(tracker.textContent!, '')).toBe(trumpLine(view));
+    const slots = [...tracker.querySelectorAll('.slot')];
+    expect(slots).toHaveLength(6);
+    expect(slots.map((s) => s.getAttribute('data-filled'))).toEqual([
+      ...Array<string>(view.tricksWon[0]).fill('us'),
+      ...Array<null>(6 - view.tricksWon[0] - view.tricksWon[1]).fill(null),
+      ...Array<string>(view.tricksWon[1]).fill('them'),
+    ]);
+  });
+  it('shows no trump line and no tracker while the bids are made', () => {
+    renderTable(firstToSpeak());
+    expect(screen.getByTestId('trump-line')).toBeEmptyDOMElement();
+  });
+  it('keeps the menu button named Menu', () => {
+    renderTable(southToLead());
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeVisible();
   });
 });

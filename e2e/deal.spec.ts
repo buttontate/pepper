@@ -88,7 +88,7 @@ test('the cover hides the new face in the hand until the cards turn over (6.3 st
       for (const card of cards) {
         const name = card.getAttribute('data-card') ?? '';
         const cover = getComputedStyle(card, '::after');
-        if (cover.opacity !== '1' || cover.backgroundColor !== 'rgb(30, 127, 86)')
+        if (cover.opacity !== '1' || cover.backgroundColor !== 'rgb(31, 42, 68)')
           out.push(`${name}: the cover is ${cover.opacity} of ${cover.backgroundColor}`);
         const suit = card.querySelector('.suit')!.getBoundingClientRect();
         const top = document.elementFromPoint((suit.left + suit.right) / 2, (suit.top + suit.bottom) / 2);
