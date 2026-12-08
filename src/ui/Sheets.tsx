@@ -49,7 +49,9 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
           {LABELS.close}
         </button>
       </div>
-      <div className="sheet-body">{children}</div>
+      <div className="sheet-body" tabIndex={0}>
+        {children}
+      </div>
     </div>
   );
 }
