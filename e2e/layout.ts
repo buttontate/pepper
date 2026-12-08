@@ -152,7 +152,8 @@ export async function expectCardsWhole(page: Page, label = ''): Promise<void> {
 /**
  * Every card in the hand shows its rank above a larger suit set in the middle of the card, and no bower word (6.2, the
  * owner, 2026-12-08): the rank's box ends where the suit's begins (to half a pixel), the suit's type is at least 1.3
- * times the rank's, and the suit's centre lies between 35% and 70% of the card's height.
+ * times the rank's, the suit's centre lies between 35% and 70% of the card's height, the mark of a card from North
+ * is below the suit, and the suit's colour is 4.5 to 1 or more on the card's face, dimmed or not.
  */
 export async function expectHandFaces(page: Page, label = ''): Promise<void> {
   const problems = await page.evaluate(() => {
@@ -177,6 +178,21 @@ export async function expectHandFaces(page: Page, label = ''): Promise<void> {
       const suitSize = parseFloat(getComputedStyle(suit).fontSize);
       if (suitSize < rankSize * 1.3)
         out.push(`${name}: the suit (${suitSize}px) is not larger than the rank (${rankSize}px)`);
+      const north = card.querySelector('.from-north');
+      if (north !== null && north.getBoundingClientRect().top < s.bottom - 0.5)
+        out.push(`${name}: the mark of a card from North is over the suit`);
+      // The suit's colour on the card's face, dimmed or not, to 4.5 to 1 (6.7).
+      const rgb = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const light = (css: string) => {
+        const [r, g, b] = rgb(css).map((v) =>
+          v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
+        );
+        return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+      };
+      const a = light(getComputedStyle(suit).color);
+      const b = light(getComputedStyle(card).backgroundColor);
+      const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (contrast < 4.5) out.push(`${name}: the suit has a contrast of ${contrast.toFixed(1)} on its card`);
       const centre = ((s.top + s.bottom) / 2 - box.top) / box.height;
       if (centre < 0.35 || centre > 0.7)
         out.push(`${name}: the suit's centre is at ${Math.round(centre * 100)}% of the card`);

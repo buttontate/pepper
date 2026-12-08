@@ -65,6 +65,41 @@ test('the deal fits at every size (6.2, 11.1 item 8)', async ({ page }) => {
   }
 });
 
+test('the cover hides the new face in the hand until the cards turn over (6.3 step 1)', async ({ page }) => {
+  await startAtNormal(page);
+  await expect(page.getByTestId('deal-layer')).toBeVisible();
+  // The deal's animations run on real time and, once finished, are gone: stop them all at their start, before any
+  // card has turned, while the page's clock holds the deal.
+  const held = await page.evaluate(() => {
+    const all = document.getAnimations();
+    for (const a of all) {
+      a.pause();
+      a.currentTime = 0;
+    }
+    return all.length;
+  });
+  expect(held).toBeGreaterThan(0);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    const open = await page.evaluate(() => {
+      const out: string[] = [];
+      const cards = [...document.querySelectorAll<HTMLElement>('[data-testid="hand"] .card[data-dealing]')];
+      if (cards.length !== 6) out.push(`${cards.length} cards are dealing`);
+      for (const card of cards) {
+        const name = card.getAttribute('data-card') ?? '';
+        const cover = getComputedStyle(card, '::after');
+        if (cover.opacity !== '1' || cover.backgroundColor !== 'rgb(30, 127, 86)')
+          out.push(`${name}: the cover is ${cover.opacity} of ${cover.backgroundColor}`);
+        const suit = card.querySelector('.suit')!.getBoundingClientRect();
+        const top = document.elementFromPoint((suit.left + suit.right) / 2, (suit.top + suit.bottom) / 2);
+        if (top !== card) out.push(`${name}: the face lies above the cover`);
+      }
+      return out;
+    });
+    expect(open, `cover at ${width} by ${height}`).toEqual([]);
+  }
+});
+
 test('a tap on the table ends the deal at once, and the hand is the ordinary hand (6.3 step 1)', async ({ page }) => {
   await startAtNormal(page);
   await holdDeal(page);
