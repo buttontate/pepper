@@ -27,7 +27,7 @@ You need Node 26 and npm.
 | `npm run check`       | type-check, lint, format check and the quick tests, which include 10,000 hands of random play |
 | `npm run test:slow`   | the long tests: 300 hands played by the computer players, checked for legality                |
 | `npm run e2e`         | builds the app and plays it in a real browser                                                 |
-| `npm run check:floor` | proves the build keeps to the oldest supported browsers                                       |
+| `npm run check:floor` | checks the built code against the features of the oldest supported browsers                   |
 | `npm run eval`        | the full evaluation of the computer players, on every core; it is long                        |
 
 ## How a change reaches players
@@ -39,12 +39,19 @@ So after any change under `src/engine/`, `src/bots/` or `eval/`, run `npm run ev
 To release:
 
 1. Raise the version with `npm version patch --no-git-tag-version`, and commit.
-2. Run `node scripts/audit-history.ts && git push`. The audit refuses a history that shows any identity but the owner's, an email address, or a path on somebody's machine, and then nothing is pushed.
-3. If the push changed `src/engine/`, `src/bots/` or `eval/`, GitHub repeats the evaluation, which takes up to about an hour. Watch it ("Evaluate the computer players"). If it fails, download the run's `evaluation-report` artifact and compare it with `evaluation/report.json` to see which figures differ; tell the owner, and fix it or push the previous engine back before sharing anything new.
-4. After a change to anything in section 9 of the design (the home screen, offline play, updates, saving, the phone details of 9.5 or the privacy rules of 9.6), the owner repeats [the phone check](docs/phone-checklist.md).
+2. From the branch you are pushing, run `node scripts/audit-history.ts && git push`. The audit reads the branch you are on. It refuses a history that shows any identity but the owner's, an email address, a path on somebody's machine, or a name taken from this machine, and then nothing is pushed.
+3. On GitHub, watch the run "Check and deploy" until it ends. When it has deployed, check the public address from this folder: `LIVE_URL=https://buttontate.github.io/pepper/ npx playwright test --project live` (in PowerShell: `$env:LIVE_URL = 'https://buttontate.github.io/pepper/'; npx playwright test --project live; Remove-Item Env:LIVE_URL`).
+4. If the push changed `src/engine/`, `src/bots/` or `eval/`, GitHub repeats the evaluation, which takes up to about an hour. Watch it ("Evaluate the computer players"). If it fails, download the run's `evaluation-report` artifact and compare it with `evaluation/report.json` to see which figures differ; tell the owner, and fix it or push the previous engine back before sharing anything new.
+5. After a change to anything in section 9 of the design (the home screen, offline play, updates, saving, the phone details of 9.5 or the privacy rules of 9.6), the owner repeats [the phone check](docs/phone-checklist.md).
 
-In a fresh clone, before the first commit or push, set this repository's commit identity to the owner's (`git config user.name` and `git config user.email`, with GitHub's private no-reply address for `buttontate`), and run `node scripts/as-owner.ts git-setup`. Both settings live in one clone only.
+In a fresh clone, made over HTTPS (`git clone https://github.com/buttontate/pepper.git`), set this repository's commit identity to the owner's before the first commit or push (`git config user.name` and `git config user.email`, with GitHub's private no-reply address for `buttontate`), run `node scripts/as-owner.ts git-setup`, and install the test browser with `npx playwright install chromium`. The identity and the sign-in live in that one clone only. `git-setup` covers pushes over HTTPS only: with an SSH remote it changes nothing.
+
+Make every change in a clone, never in GitHub's web editor. A commit made on github.com is committed under GitHub's own identity, which the audit refuses, and every later release would then be refused until that commit is removed from the history.
 
 The app's address is permanent. Home-screen copies and saved games belong to it, so the repository must never be renamed.
 
 Never publish anything with a service worker at the root of `https://buttontate.github.io/`: it would take control of this app's address too.
+
+## Licence
+
+MIT: see [LICENSE](LICENSE).

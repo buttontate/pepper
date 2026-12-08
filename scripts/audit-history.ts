@@ -225,7 +225,7 @@ function git(args: string[]): Buffer {
 }
 
 if (import.meta.main) {
-  const ref = process.argv[2] ?? 'main';
+  const ref = process.argv[2] ?? 'HEAD';
   const fail = (message: string) => {
     console.error(message);
     process.exitCode = 1;

@@ -6,7 +6,7 @@ The automated tests cannot run on a real iPhone, so the owner makes this check b
 - again after any change to section 9 of the design: saving to the home screen, offline play, updates, saving a game, the phone details (notch, bounce, double-tap zoom, the back gesture) and privacy;
 - and after each new major version of iOS.
 
-It takes about ten minutes, on one iPhone or iPad and, if one is to hand, one Android phone.
+The eight steps take about ten minutes, and "Also check" about as long again, on one iPhone or iPad and, if one is to hand, one Android phone.
 
 The app: https://buttontate.github.io/pepper/
 
@@ -28,15 +28,15 @@ Step 8 needs a second release to exist. The builder says when it is live, and wh
 Things found while building the app that no automated test can judge.
 
 1. At normal speed, each computer player's announcement can be read before the next one, and a finished trick stays long enough to see who won it.
-2. With a saved game, open the app, tap a card, then swipe back: Home appears and you are still in the app.
-3. Swiping back while the app is moving between screens does nothing visible, at worst.
+2. Android only: with a game in progress, open the app from its icon, tap one of your cards, then swipe back from the edge of the screen (or press Back). Home should appear, and you should still be in the app. If the app closes, or the phone's own home screen appears, note it.
+3. Android only: just after tapping "Carry on" or "Next hand", swipe back. At worst nothing visible should happen. If the app closes or goes blank, note it.
 4. On the smallest phone to hand, the smallest text is readable: the "game to" note, the text in the centre panel, and the bower and trump tags on the cards.
 5. Spades and clubs can be told apart at a glance.
 6. A quick double tap on "Carry on" or "Next hand" never lands on a bid button.
 7. iPhone, in Safari: Home shows the note on adding the app to the home screen, Share then Add to Home Screen works, the icon opens the app full screen, and in airplane mode the app opens from the icon and plays.
 8. Android, in Chrome: Home shows an "Add to home screen" button, or after a few seconds a note pointing to the browser's menu; installing works; offline, the app opens from the icon and plays.
 9. After a release: a game left open in the middle of a hand keeps its hand, and the new version arrives at Home or at the next deal without asking anything.
-10. A link to the app opened inside Facebook or Instagram starts the game, with no "too old" message.
+10. Send yourself the app's address in a private message in Facebook Messenger or Instagram, and open it from there, inside that app. The game should start, with no "too old" message.
 
 ## Log
 
