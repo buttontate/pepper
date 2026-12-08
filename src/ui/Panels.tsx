@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useState } from 'react';
 import type { Action, Bid, Card, SeatView, Trump } from '../engine/index.ts';
 import {
   BIG_PEPPER_ALONE,
@@ -231,7 +231,7 @@ export function StoryPanel({ view }: { view: SeatView }) {
   );
 }
 
-export function ResultPanel({ view, onNext }: { view: SeatView; onNext(event: MouseEvent): void }) {
+export function ResultPanel({ view, onNext }: { view: SeatView; onNext(): void }) {
   const result = view.result;
   if (result === null) return null;
   const lastWinner = [...view.tricks].reverse().find((trick) => trick.winner !== null)?.winner ?? null;
@@ -287,7 +287,7 @@ export function CarryOnPanel({
 }: {
   view: SeatView;
   notice: string | null;
-  onCarryOn(event: MouseEvent): void;
+  onCarryOn(): void;
 }) {
   return (
     <div className="panel" data-testid="carry-on">

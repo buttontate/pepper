@@ -83,8 +83,9 @@ for (const [name, game, reach] of SCREENS) {
     if (game === null) await page.goto('./');
     else await openWith(page, game());
     await reach(page);
-    // For a moment after a tap that carries the game on, the centre is marked aria-disabled, and axe does not check
-    // the contrast of what is disabled: the scan waits for the moment to pass, so that the centre is checked too.
+    // For a moment after a tap on the centre's buttons, or one that carries the game on, the centre is marked
+    // aria-disabled, and axe does not check the contrast of what is disabled: the scan waits for the moment to pass,
+    // so that the centre is checked too.
     await expect(page.locator('[data-testid="centre"][aria-disabled="true"]')).toHaveCount(0);
     const { violations } = await new AxeBuilder({ page }).analyze();
     const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');

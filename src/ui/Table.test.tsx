@@ -192,6 +192,30 @@ describe('a double tap', () => {
       expect(fake.sent()).toEqual([[call], ['act', bid(0, 3)]]);
     },
   );
+  // The same within a panel: its next step comes up under the finger.
+  const inCentre = (name: string | RegExp) => within(centre()).getByRole('button', { name });
+  it.each([
+    ['"Little pepper"', '6.3 step 2', firstToSpeak(), /^Little pepper/, 'Bid little pepper', ['act', bid(0, 6)]],
+    [
+      'a trump',
+      '6.3 step 3',
+      southMustDeclare(),
+      /^Spades/,
+      'Bring partner along',
+      ['actAll', [trump(0, 0), partner(0, 'together')]],
+    ],
+  ])(
+    'whose first tap is on %s does not choose with its second, which lands on the step that tap brought up (%s)',
+    (_on, _rule, game, first, second, choice) => {
+      const fake = renderTable(game);
+      fireEvent.click(inCentre(first), TAP);
+      fireEvent.click(inCentre(second), SECOND_TAP);
+      expect(fake.sent()).toEqual([]);
+      act(() => vi.advanceTimersByTime(SETTLE_MS));
+      fireEvent.click(inCentre(second), TAP);
+      expect(fake.sent()).toEqual([choice]);
+    },
+  );
   it('never holds back a key press, since the focus does not move onto the new panel by itself (6.5, 6.7)', () => {
     const fake = renderTable(firstToSpeak(), { waitingForTap: true });
     fireEvent.click(screen.getByRole('button', { name: 'Carry on' }), { detail: 0 });
