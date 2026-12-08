@@ -222,6 +222,18 @@ describe('switching versions (9.3)', () => {
     expect(h.activateWaiting).toHaveBeenCalledTimes(1);
   });
 
+  it('a switch under way keeps the latest safe point: Next hand, then Menu to Home, opens Home (9.3)', () => {
+    const h = harness({ controlled: true });
+    h.updates.start();
+    h.registered();
+    h.downloaded();
+    const first = h.updates.applyUpdateNow('deal');
+    const second = h.updates.applyUpdateNow('home');
+    expect(second).toBe(first);
+    h.takesControl();
+    expect(h.log).toEqual([`${SWITCHED_KEY}=home`, 'reload']);
+  });
+
   it('if the new worker never takes over, the game goes on with the old version after the wait', async () => {
     const h = harness({ controlled: true });
     h.updates.start();

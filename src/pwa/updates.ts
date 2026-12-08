@@ -143,7 +143,11 @@ export function createUpdates(deps: UpdatesDeps): Updates {
   }
 
   function applyUpdateNow(where: SafePoint, timeoutMs = 4000): Promise<void> {
-    if (pending) return pending;
+    if (pending) {
+      // A switch under way, still waiting for the new version: the page reloads at the latest safe point asked.
+      if (askedAt !== null) askedAt = where;
+      return pending;
+    }
     if (otherTabSwitched) {
       reloadOnce(where);
       pending = new Promise<void>(() => {});
