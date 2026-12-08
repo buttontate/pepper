@@ -37,6 +37,7 @@ Things found while building the app that no automated test can judge.
 8. Android, in Chrome: Home shows an "Add to home screen" button, or after a few seconds a note pointing to the browser's menu; installing works; offline, the app opens from the icon and plays.
 9. After a release: a game left open in the middle of a hand keeps its hand, and the new version arrives at Home or at the next deal without asking anything.
 10. Send yourself the app's address in a private message in Facebook Messenger or Instagram, and open it from there, inside that app. The game should start, with no "too old" message.
+11. At normal speed, a new hand opens with a short shuffle at the dealer and the cards dealt round the table, and a tap on the table skips it. On Fast, or with reduce motion turned on in the phone's settings, the cards simply appear.
 
 ## Log
 

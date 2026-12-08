@@ -1,6 +1,17 @@
 // The three assertions of spec 11.1 item 8, and the shape of the cards (6.6).
 import { expect, type Page } from '@playwright/test';
 
+/** The seven sizes of spec 11.1 item 8: upright phones, phones on their side, a tablet and a desktop. */
+export const SIZES = [
+  [320, 450],
+  [375, 550],
+  [430, 740], // upright
+  [667, 330],
+  [844, 340], // on its side
+  [768, 1024],
+  [1280, 800],
+] as const;
+
 const TAPPABLE = 'button, a[href], input, select, textarea, [role="button"]';
 
 /** Spec 11.1 item 8, first assertion: nothing scrolls in either direction, and nothing is pushed off the screen. */

@@ -295,6 +295,7 @@ Requirements:
 At each step the app says in a short line what happened and what it is waiting for. Wherever a choice is particular to Pepper, the choice states what is at stake.
 
 1. **Deal.** Cards arrive; the dealer is marked.
+   *The owner's decision, 2026-12-08: at Normal and Relaxed speed the pack is shuffled at the dealer and the cards are dealt round the table, one at a time, clockwise from the dealer's left, the human's turning over together once all six are in; a tap skips it. On Fast, under reduced motion, and for a game opened from storage, the cards simply appear. Details: `2026-12-08-deal-animation-design.md`.*
 2. **Bidding.** Each call appears at its seat and stays there. On the human's turn the panel names the bid to beat, says "One call each", and has one button per allowed bid plus "Pass". The pepper buttons carry their promise and value ("all six tricks · 7" and "all six, alone · 14"). Numbers and "Pass" take one tap. A pepper asks for confirmation and spells out the stakes. When the human is the forced dealer there is no "Pass" and the line says why.
 3. **The bidder's declaration.** If the human is the bidder, three steps in the same panel, each with "Back" to the one before. Nothing is announced or final until the last step is confirmed.
    1. Trump: five buttons (four suits and no trump). The hand re-sorts to show the choice. Two choices state what they change: no trump names who will lead under the current setting ("West leads"), and clubs says "they must play".
@@ -327,6 +328,7 @@ Then the new totals and one button: "Next hand", or "See result" when the game i
 - The game never moves forward while the app is not visible.
 - When the app is opened with a game in progress it goes straight to the table, shows one line saying where things stand (the score, the bid, whose turn), and waits for a tap before any computer player acts. The same applies after any long absence.
 - Animations are skipped for people whose device asks for reduced motion.
+- A new hand's deal is shown for about 1.5 seconds at Normal and 2 at Relaxed, and not at all on Fast.
 
 ### 6.6 Look
 
@@ -460,7 +462,7 @@ The numbers of dealt hands used in every bar are the numbers that ship. The gate
 ### 8.2 Sequence, pauses and saving
 
 - The engine is deterministic: the same seed and the same actions always produce the same game.
-- There are two kinds of pause, and they are kept apart. **Engine steps:** a finished trick waiting to be cleared, and a scored hand waiting for "Next hand". Each ends with a "continue" action that is in the engine's list of legal actions and is sent only by the controller. **Controller delays:** the short wait before each computer action (6.5). Game speed, reduced motion, skipping ahead and the tests change only the delays.
+- There are two kinds of pause, and they are kept apart. **Engine steps:** a finished trick waiting to be cleared, and a scored hand waiting for "Next hand". Each ends with a "continue" action that is in the engine's list of legal actions and is sent only by the controller. **Controller delays:** the short wait before each computer action (6.5), and the showing of a new hand's deal (6.3 step 1). Game speed, reduced motion, skipping ahead and the tests change only the delays.
 - A computer player's decision that is still being worked out is never part of the saved state. Every request to a computer player carries the number of the state it was asked about, and an answer for any other state is ignored. On opening, if it is a computer player's turn, the controller asks again and, because decisions are repeatable (7.4), gets the same answer.
 - The game is saved with one synchronous write after every change, under a key that is unique to this app. (All of an account's GitHub Pages sites share one origin, so storage keys and cache names must carry this app's own prefix.) If a write fails, Home says that games cannot be saved on this device.
 - A test can fix the seed and remove the delays through the page's address, so that a browser test is fast and repeats exactly.

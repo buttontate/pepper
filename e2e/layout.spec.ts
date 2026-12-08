@@ -12,17 +12,8 @@ import {
   southToLead,
 } from '../src/app/states.ts';
 import { humanStep, openWith } from './helpers.ts';
-import { expectCardsWhole, expectNoOverlap, expectNoScroll, expectTapTargets } from './layout.ts';
+import { expectCardsWhole, expectNoOverlap, expectNoScroll, expectTapTargets, SIZES } from './layout.ts';
 
-const SIZES = [
-  [320, 450],
-  [375, 550],
-  [430, 740], // upright
-  [667, 330],
-  [844, 340], // on its side
-  [768, 1024],
-  [1280, 800],
-] as const;
 const centre = (page: Page) => page.getByTestId('centre');
 const tap = (page: Page, name: string | RegExp) => centre(page).getByRole('button', { name }).click();
 const allEight = () => firstToSpeak({ lowestBid: 1, noTrumpLead: 'left' });
