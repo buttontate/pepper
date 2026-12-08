@@ -13,7 +13,14 @@ import {
   southToLead,
 } from '../src/app/states.ts';
 import { humanStep, openWith, stopClock } from './helpers.ts';
-import { expectCardsWhole, expectNoOverlap, expectNoScroll, expectTapTargets, SIZES } from './layout.ts';
+import {
+  expectCardsWhole,
+  expectHandFaces,
+  expectNoOverlap,
+  expectNoScroll,
+  expectTapTargets,
+  SIZES,
+} from './layout.ts';
 
 const centre = (page: Page) => page.getByTestId('centre');
 const tap = (page: Page, name: string | RegExp) => centre(page).getByRole('button', { name }).click();
@@ -53,13 +60,14 @@ const STATES: [string, () => GameState, (page: Page) => Promise<void>][] = [
   // Scores of three digits and below zero, for the score strip at 320 pixels.
   ['play it or let them have it', () => southDecides(6, [103, -14]), async () => {}],
   ['play', southMustFollow, async () => {}],
-  // The most words a card in the hand carries: its rank, its suit, "Right" and the mark of a card from North.
+  // The most a card in the hand carries: its rank, its suit and the mark of a card from North. No bower word (the owner,
+  // 2026-12-08).
   [
     'play, holding the right bower that North handed over',
     rightBowerFromNorth,
     async (page) => {
       const jack = page.getByTestId('hand').locator('[data-card="JH"]');
-      await expect(jack.locator('.bower')).toHaveText('Right');
+      await expect(jack.locator('.bower')).toHaveCount(0);
       await expect(jack.locator('.from-north')).toHaveCount(1);
     },
   ],
@@ -91,6 +99,7 @@ for (const [name, game, reach] of STATES) {
       await expectNoOverlap(page, label);
       await expectTapTargets(page, label);
       await expectCardsWhole(page, label);
+      await expectHandFaces(page, label);
     }
   });
 }
@@ -112,6 +121,7 @@ for (const [name, game] of TALK) {
       await expectNoOverlap(page, label);
       await expectTapTargets(page, label);
       await expectCardsWhole(page, label);
+      await expectHandFaces(page, label);
     }
   });
 }

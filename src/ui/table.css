@@ -203,8 +203,9 @@
 }
 /*
  * Every card has the proportions of a poker-size playing card, 5 wide to 7 high (6.6, the owner, 2026-12-08). Its
- * words lie wholly on it: the rank and suit at the top, side by side as in a card's corner, the bower word below them,
- * and at the foot "led" and "wins" in the trick, or the mark of a card from North in the hand.
+ * words lie wholly on it. In the trick: the rank and suit at the top, side by side as in a card's corner, the bower
+ * word below them, and at the foot "led" and "wins". In the hand (below, the owner, 2026-12-08): a large rank at the
+ * top, a big suit in the middle, no bower word, and at the foot the mark of a card from North.
  */
 .card {
   position: relative;
@@ -253,6 +254,22 @@
 .face + .tag,
 .from-north {
   margin-top: auto;
+}
+/* The hand's face: the rank at the top, the suit large in the middle of the body (the owner, 2026-12-08). */
+.hand .card .face {
+  flex: 1;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.hand .card .rank {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.hand .card .suit {
+  margin: auto 0;
+  font-size: 2.2rem;
+  line-height: 1;
 }
 /* Playable cards are raised and the others dimmed: position as well as shade (spec 6.2, 6.7). */
 .card[data-state='playable'],
@@ -533,5 +550,15 @@
   .choice {
     padding: 2px 8px;
     line-height: 1.2;
+  }
+}
+
+/* Where the cards are smallest, 44 to 47 wide: a narrow phone, or a short one, upright or on its side (6.6). */
+@media (max-width: 360px), (max-height: 500px) {
+  .hand .card .rank {
+    font-size: 1.05rem;
+  }
+  .hand .card .suit {
+    font-size: 1.5rem;
   }
 }

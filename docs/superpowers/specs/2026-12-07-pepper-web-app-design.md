@@ -278,7 +278,7 @@ The sketch shortens the pepper buttons; each also carries its promise and value 
 
 Requirements:
 
-- The human's hand is along the bottom, sorted with trump first and the left bower placed among the trumps. Both bowers are marked so the left bower is not mistaken for its printed suit.
+- The human's hand is along the bottom, sorted with trump first and the left bower placed among the trumps. Both bowers are marked so the left bower is not mistaken for its printed suit. *The owner's decision, 2026-12-08: in the hand, each card shows its rank at the top and a large suit symbol in the middle, and no bower word; the left bower is told by its place among the trumps and by its spoken name. The cards in the trick keep their bower words. Details: `2026-12-08-hand-card-faces-design.md`.*
 - Cards that may legally be played are visibly raised; the others are visibly dimmed. Tapping a card that cannot be played does not play it, and explains why in one line ("Hearts were led, so you must play a heart").
 - One tap plays a card to a trick.
 - Every tappable card and button is at least 44 by 44 CSS pixels and is never covered. Six cards fit across a 320-pixel-wide screen.

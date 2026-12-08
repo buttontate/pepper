@@ -6,9 +6,12 @@ export type CardState = 'playable' | 'choosable' | 'dimmed' | 'idle';
 
 const isRed = (card: Card): boolean => suitOf(card) === 1 || suitOf(card) === 2;
 
-/** The rank, the suit symbol and, on a bower, its word. Hidden from speech: the card's name says it all. */
-export function CardFace({ card, trump }: { card: Card; trump: Trump | null }) {
-  const mark = bowerMark(card, trump);
+/**
+ * The rank, the suit symbol and, on a bower, its word, unless `bower` is false (the hand's cards print no bower word).
+ * Hidden from speech: the card's name says it all.
+ */
+export function CardFace({ card, trump, bower = true }: { card: Card; trump: Trump | null; bower?: boolean }) {
+  const mark = bower ? bowerMark(card, trump) : null;
   return (
     <span className="face" data-red={isRed(card)} aria-hidden="true">
       <span className="rank">{rankLabel(card)}</span>
@@ -64,7 +67,7 @@ export function Hand({ cards, trump, stateOf, selected, fromPartner, dealing, on
             onClick={() => onTap(card)}
           >
             <span className="visually-hidden">{fromNorth ? fromNorthName(name) : name}</span>
-            <CardFace card={card} trump={trump} />
+            <CardFace card={card} trump={trump} bower={false} />
             {fromNorth && (
               <span className="from-north" aria-hidden="true">
                 {FROM_NORTH_MARK}

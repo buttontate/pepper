@@ -148,3 +148,40 @@ export async function expectCardsWhole(page: Page, label = ''): Promise<void> {
   });
   expect(problems, `cards ${label}`).toEqual([]);
 }
+
+/**
+ * Every card in the hand shows its rank above a larger suit set in the middle of the card, and no bower word (6.2, the
+ * owner, 2026-12-08): the rank's box ends where the suit's begins (to half a pixel), the suit's type is at least 1.3
+ * times the rank's, and the suit's centre lies between 35% and 70% of the card's height.
+ */
+export async function expectHandFaces(page: Page, label = ''): Promise<void> {
+  const problems = await page.evaluate(() => {
+    const out: string[] = [];
+    const cards = [...document.querySelectorAll('[data-testid="hand"] .card')].filter(
+      (card) => card.getBoundingClientRect().width > 0 && getComputedStyle(card).visibility !== 'hidden',
+    );
+    for (const card of cards) {
+      const name = card.getAttribute('data-card') ?? '';
+      const rank = card.querySelector('.rank');
+      const suit = card.querySelector('.suit');
+      if (card.querySelector('.bower') !== null) out.push(`${name} shows a bower word`);
+      if (rank === null || suit === null) {
+        out.push(`${name} has no rank or no suit`);
+        continue;
+      }
+      const box = card.getBoundingClientRect();
+      const r = rank.getBoundingClientRect();
+      const s = suit.getBoundingClientRect();
+      if (r.bottom > s.top + 0.5) out.push(`${name}: the rank is not above the suit`);
+      const rankSize = parseFloat(getComputedStyle(rank).fontSize);
+      const suitSize = parseFloat(getComputedStyle(suit).fontSize);
+      if (suitSize < rankSize * 1.3)
+        out.push(`${name}: the suit (${suitSize}px) is not larger than the rank (${rankSize}px)`);
+      const centre = ((s.top + s.bottom) / 2 - box.top) / box.height;
+      if (centre < 0.35 || centre > 0.7)
+        out.push(`${name}: the suit's centre is at ${Math.round(centre * 100)}% of the card`);
+    }
+    return out;
+  });
+  expect(problems, `hand faces ${label}`).toEqual([]);
+}

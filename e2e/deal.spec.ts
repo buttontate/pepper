@@ -2,7 +2,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { firstToSpeak } from '../src/app/states.ts';
 import { liesOn, middleOf, openWith, stopClock, waiting } from './helpers.ts';
-import { expectCardsWhole, expectNoOverlap, expectNoScroll, expectTapTargets, SIZES } from './layout.ts';
+import {
+  expectCardsWhole,
+  expectHandFaces,
+  expectNoOverlap,
+  expectNoScroll,
+  expectTapTargets,
+  SIZES,
+} from './layout.ts';
 
 const START = new Date('2026-12-08T12:00:00Z').getTime();
 /** East deals the first hand, so the human is first to call. */
@@ -54,6 +61,7 @@ test('the deal fits at every size (6.2, 11.1 item 8)', async ({ page }) => {
     await expectNoOverlap(page, label);
     await expectTapTargets(page, label);
     await expectCardsWhole(page, label);
+    await expectHandFaces(page, label);
   }
 });
 

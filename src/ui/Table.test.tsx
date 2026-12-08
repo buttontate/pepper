@@ -36,13 +36,20 @@ describe('the hand (6.2)', () => {
     renderTable(southToLead());
     expect(codes()).toEqual(['JS', 'JC', 'AS', 'KS', 'AH', '9D']);
   });
-  it('marks both bowers, in words and in the spoken name (6.2, 6.7)', () => {
+  it('marks both bowers in the hand by their spoken names, and prints no bower word there (6.2, 6.7, the owner 2026-12-08)', () => {
     renderTable(southToLead());
     expect(card('JS')).toHaveAccessibleName('Jack of spades, right bower');
-    expect(card('JS')).toHaveTextContent('Right');
+    expect(card('JS')).not.toHaveTextContent('Right');
+    expect(card('JS').querySelector('.bower')).toBeNull();
     expect(card('JC')).toHaveAccessibleName('Jack of clubs, left bower');
-    expect(card('JC')).toHaveTextContent('Left');
+    expect(card('JC')).not.toHaveTextContent('Left');
+    expect(card('JC').querySelector('.bower')).toBeNull();
     expect(card('AH')).toHaveAccessibleName('Ace of hearts');
+  });
+  it('keeps the bower word on a card in the trick (6.2)', () => {
+    renderTable(playCards(southToLead(), 'JC'));
+    const trick = screen.getByTestId('trick-area');
+    expect(trick.querySelector('.bower')).toHaveTextContent('Left');
   });
   it('raises the cards that may be played and dims the others, not by colour alone (6.2, 6.7)', () => {
     renderTable(southMustFollow());
