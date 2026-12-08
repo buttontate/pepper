@@ -15,7 +15,9 @@
   gap: 8px;
   padding: 0 8px;
 }
+/* The buttons never give way: in a wide font, "Game to 30" wraps onto two lines instead of the score being cut. */
 .strip button {
+  flex-shrink: 0;
   box-sizing: border-box;
   min-width: 44px;
   min-height: 44px;
@@ -31,7 +33,7 @@
 }
 .game-to {
   font-size: 0.85rem;
-  white-space: nowrap;
+  text-align: center;
 }
 .area-north {
   grid-area: north;

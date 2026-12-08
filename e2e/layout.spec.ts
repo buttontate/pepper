@@ -59,6 +59,19 @@ for (const [name, game, reach] of STATES) {
   });
 }
 
+// A wider typeface than this machine's must not squeeze the score: GitHub's Linux runner found that it did.
+// Verdana (Windows, Mac) and DejaVu Sans (Linux) are among the widest common sans-serif faces.
+test('a wide font squeezes nothing in the score strip at 320 by 450 (6.2, 11.1 item 8)', async ({ page }) => {
+  await openWith(page, southDecides(6, [103, -14]));
+  await humanStep(page);
+  await page.setViewportSize({ width: 320, height: 450 });
+  await page.addStyleTag({ content: "body { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }" });
+  const label = 'in a wide font at 320 by 450';
+  await expectNoScroll(page, label);
+  await expectNoOverlap(page, label);
+  await expectTapTargets(page, label);
+});
+
 test('turning the phone during the discard keeps the choice (11.1 item 8, 11.2 item 5)', async ({ page }) => {
   await openWith(page, southMustDeclare());
   await humanStep(page);
