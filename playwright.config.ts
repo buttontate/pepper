@@ -21,7 +21,7 @@ export default defineConfig({
     // Only what spec 11.1 asks to see from a root as well: the whole game, the manifest and (Task 7) offline play.
     {
       name: 'root',
-      testMatch: [/game\.spec\.ts/, /manifest\.spec\.ts/],
+      testMatch: [/game\.spec\.ts/, /manifest\.spec\.ts/, /offline\.spec\.ts/],
       testIgnore: OWN_PROJECT,
       use: { baseURL: ROOT },
     },
