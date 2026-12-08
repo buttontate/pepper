@@ -196,6 +196,11 @@
   /* Room for a raised card below the trump line. */
   margin-top: 8px;
 }
+/* Sitting out, the hand holds only "Skip to result": across the whole row, centred, as wide as its words. */
+.hand > .btn {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
 /*
  * Every card has the proportions of a poker-size playing card, 5 wide to 7 high (6.6, the owner, 2026-12-08). Its
  * words lie wholly on it: the rank and suit at the top, side by side as in a card's corner, the bower word below them,

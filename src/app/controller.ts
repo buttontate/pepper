@@ -207,10 +207,13 @@ export function createController(deps: ControllerDeps): Controller {
   const delays = (): { bot: number; trick: number; deal: number } =>
     deps.pace === 'off' || skipping ? { bot: 0, trick: 0, deal: 0 } : PACE[prefs.speed];
 
-  /** Starts showing the deal of the hand just dealt, if the player is watching and the deal has a length. */
+  /**
+   * Starts showing the deal of the hand just dealt, if the player is watching, with no panel open and no tap awaited,
+   * and the deal has a length.
+   */
   function beginDeal(): void {
     showing = null;
-    if (game === null) return;
+    if (game === null || paused || waitingForTap) return;
     const ms = delays().deal;
     if (ms <= 0 || deps.reducedMotion() || deps.isHidden()) return;
     showing = { hand: viewFor(game, 0).handNumber, ms, endsAt: deps.now() + ms };

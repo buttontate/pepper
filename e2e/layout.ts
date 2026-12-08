@@ -14,7 +14,10 @@ export const SIZES = [
 
 const TAPPABLE = 'button, a[href], input, select, textarea, [role="button"]';
 
-/** Spec 11.1 item 8, first assertion: nothing scrolls in either direction, and nothing is pushed off the screen. */
+/**
+ * Spec 11.1 item 8, first assertion: nothing scrolls in either direction, and nothing is pushed off the screen. Nor
+ * does anything hold more than it shows, to a pixel: no region, and no button whose words run past its edge.
+ */
 export async function expectNoScroll(page: Page, label = ''): Promise<void> {
   const problems = await page.evaluate((tappable) => {
     const out: string[] = [];

@@ -1,8 +1,17 @@
-import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { type GameState } from '../engine/index.ts';
-import { decide, discard, handover, opinion, partner, play, playCards, run, trump } from '../engine/testkit.ts';
-import { midTrick, southDecidedToLead, southMustDeclare, southMustFollow, southToLead } from '../app/states.ts';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyAction, viewFor, type GameState } from '../engine/index.ts';
+import { bid, decide, discard, handover, opinion, partner, play, playCards, run, trump } from '../engine/testkit.ts';
+import {
+  firstToSpeak,
+  handScoredByNorth,
+  midTrick,
+  southDecidedToLead,
+  southMustDeclare,
+  southMustFollow,
+  southToLead,
+} from '../app/states.ts';
+import { SETTLE_MS } from './Table.tsx';
 import { renderTable } from './testkit.tsx';
 
 const cards = () => within(screen.getByTestId('hand')).getAllByRole('button');
@@ -110,5 +119,85 @@ describe('the table (6.2)', () => {
     );
     expect(trick.querySelectorAll('[data-wins="true"]')).toHaveLength(1);
     expect(turnSignals()).toEqual([]);
+  });
+});
+
+describe('a double tap', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  /** A finger's taps count themselves in `detail`; a key press counts none. */
+  const TAP = { detail: 1 };
+  const SECOND_TAP = { detail: 2 };
+  const centre = () => screen.getByTestId('centre');
+  const three = () => within(screen.getByTestId('bid-panel')).getByRole('button', { name: '3' });
+  /** The hand "Next hand" deals after handScoredByNorth: East deals, so the human is first to call. */
+  const dealtByEast = () => viewFor(applyAction(handScoredByNorth(), { type: 'continue' }), 0);
+  it.each([
+    [
+      'ends the deal',
+      '6.3 step 1',
+      firstToSpeak(),
+      { showingDeal: { hand: 1, ms: 1500 } },
+      () => centre(),
+      'endDeal',
+      { showingDeal: null },
+    ],
+    [
+      'taps "Carry on"',
+      '6.5',
+      firstToSpeak(),
+      { waitingForTap: true },
+      () => screen.getByRole('button', { name: 'Carry on' }),
+      'carryOn',
+      { waitingForTap: false },
+    ],
+    [
+      'carries the game on from elsewhere on the table',
+      '6.5',
+      firstToSpeak(),
+      { waitingForTap: true },
+      () => screen.getByTestId('seat-1'),
+      'carryOn',
+      { waitingForTap: false },
+    ],
+    [
+      'taps "Next hand"',
+      '6.4',
+      handScoredByNorth(),
+      {},
+      () => screen.getByRole('button', { name: 'Next hand' }),
+      'nextHand',
+      { view: dealtByEast() },
+    ],
+  ])(
+    'whose first tap %s makes no call with its second, which lands on the bid that tap brought up (%s)',
+    (_how, _rule, game, before, first, call, after) => {
+      const fake = renderTable(game, before);
+      fireEvent.click(first(), TAP);
+      fake.set(after);
+      fireEvent.click(three(), SECOND_TAP);
+      expect(fake.sent()).toEqual([[call]]);
+      // Held back unseen: nothing about the panel changes, and the buttons are only marked for assistive technology.
+      expect(centre()).toHaveAttribute('aria-disabled', 'true');
+      act(() => vi.advanceTimersByTime(SETTLE_MS - 1));
+      fireEvent.click(three(), TAP);
+      expect(fake.sent()).toEqual([[call]]);
+      act(() => vi.advanceTimersByTime(1));
+      expect(centre()).not.toHaveAttribute('aria-disabled');
+      fireEvent.click(three(), TAP);
+      expect(fake.sent()).toEqual([[call], ['act', bid(0, 3)]]);
+    },
+  );
+  it('never holds back a key press, since the focus does not move onto the new panel by itself (6.5, 6.7)', () => {
+    const fake = renderTable(firstToSpeak(), { waitingForTap: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Carry on' }), { detail: 0 });
+    fake.set({ waitingForTap: false });
+    expect(centre()).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(three(), { detail: 0 });
+    expect(fake.sent()).toEqual([['carryOn'], ['act', bid(0, 3)]]);
   });
 });

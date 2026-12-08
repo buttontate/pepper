@@ -1,5 +1,5 @@
 // e2e/helpers.ts
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { GameState } from '../src/engine/index.ts';
 
 /** Puts a prepared game in storage before the app starts, then opens the app. Call it once per test. */
@@ -69,11 +69,24 @@ export async function humanStep(page: Page): Promise<Waiting> {
     await centre.getByRole('button').click();
   } else if (kind === 'decide') await centre.getByRole('button', { name: /^Play the hand/ }).click();
   else if (kind === 'play') await hand.locator('[data-state="playable"]').first().click();
-  else if (kind === 'skip') {
-    await hand.getByRole('button', { name: 'Skip to result' }).click();
-    await page.getByTestId('result-panel').waitFor();
-  }
+  else if (kind === 'skip') await skipToResult(page);
   return kind;
+}
+
+/**
+ * Taps "Skip to result" and waits for the result. The computer players may finish the hand, and take the button with
+ * it, between `waiting` seeing the button and the tap landing: the hand is then over, and there is nothing to skip.
+ * A tap that fails while no result shows still fails the test.
+ */
+export async function skipToResult(page: Page): Promise<void> {
+  const result = page.getByTestId('result-panel');
+  try {
+    // Ample for a button that is there; it bounds the wait for one that has gone.
+    await page.getByTestId('hand').getByRole('button', { name: 'Skip to result' }).click({ timeout: 2_000 });
+  } catch (error) {
+    if (!(await result.isVisible())) throw error;
+  }
+  await result.waitFor();
 }
 
 /** Plays on until `stop` is what the app is waiting for. */
@@ -83,4 +96,26 @@ export async function playUntil(page: Page, stop: Waiting, limit = 3000): Promis
     await humanStep(page);
   }
   throw new Error(`Never reached "${stop}".`);
+}
+
+/**
+ * Stops the page's clock, which the test has installed: from here no timer of the app's fires until the test moves
+ * the clock on, so that what the app shows stays as it is however slow the machine.
+ */
+export async function stopClock(page: Page): Promise<void> {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
+}
+
+type Point = { x: number; y: number };
+
+/** The middle of what the locator finds, in the page's pixels. */
+export async function middleOf(locator: Locator): Promise<Point> {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Whether the point lies on what the locator finds. */
+export async function liesOn(locator: Locator, { x, y }: Point): Promise<boolean> {
+  const box = await locator.boundingBox();
+  return box !== null && x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
 }

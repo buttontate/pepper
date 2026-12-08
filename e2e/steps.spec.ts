@@ -1,8 +1,15 @@
 // e2e/steps.spec.ts
 // The steps a fixed seed cannot promise, each from a prepared save (spec 11.1 item 5).
 import { expect, test } from '@playwright/test';
-import { forcedDealer, southDecides, southHandsOver } from '../src/app/states.ts';
-import { humanStep, openWith } from './helpers.ts';
+import {
+  firstToSpeak,
+  forcedDealer,
+  southDecides,
+  southHandsOver,
+  southMustFollow,
+  southSitsOut,
+} from '../src/app/states.ts';
+import { humanStep, liesOn, middleOf, openWith, skipToResult } from './helpers.ts';
 
 test('the human bids, takes a card, and the card from North arrives marked', async ({ page }) => {
   await openWith(page, forcedDealer());
@@ -38,4 +45,42 @@ test('the human hands a card over, sits out, and skips to the result', async ({ 
   await expect(page.getByTestId('seat-0')).toContainText('sitting out');
   await page.getByRole('button', { name: 'Skip to result' }).click();
   await expect(page.getByTestId('result-panel')).toContainText('North bid 3');
+});
+
+// A double tap at the middle of the table: the first tap lands on "Carry on", and the second where "3" then appears.
+test('a double tap that carries a game on makes no call, and the call is then made as usual (6.5)', async ({
+  page,
+}) => {
+  await openWith(page, firstToSpeak());
+  const carryOn = page.getByTestId('carry-on').getByRole('button', { name: 'Carry on' });
+  const at = await middleOf(page.getByTestId('centre'));
+  expect(await liesOn(carryOn, at), 'the first tap falls on "Carry on"').toBe(true);
+  await page.mouse.dblclick(at.x, at.y);
+  await expect(page.getByTestId('bid-panel')).toBeVisible();
+  await expect(page.getByTestId('prompt')).toHaveText('Your call.');
+  await expect(page.getByTestId('seat-0')).not.toContainText('bid');
+  const three = page.getByTestId('bid-panel').getByRole('button', { name: '3', exact: true });
+  expect(await liesOn(three, at), 'the second tap fell where "3" is').toBe(true);
+  await three.click();
+  await expect(page.getByTestId('seat-0')).toContainText('bid 3');
+});
+
+// At pace=off the computer players finish a hand the human sits out within a moment, and may do so between the
+// scripted human seeing "Skip to result" and its tap landing. Here the hand is over before the tap is tried.
+test('the scripted human carries on when the hand ends before its tap on "Skip to result" lands (11.1 item 5)', async ({
+  page,
+}) => {
+  await openWith(page, southSitsOut());
+  await humanStep(page); // "Carry on": the computer players play the hand out
+  await expect(page.getByTestId('result-panel')).toBeVisible();
+  await skipToResult(page);
+  await expect(page.getByTestId('result-panel')).toBeVisible();
+});
+
+test('the scripted human fails when it cannot tap "Skip to result" and the hand goes on (11.1 item 5)', async ({
+  page,
+}) => {
+  await openWith(page, southMustFollow());
+  await humanStep(page); // "Carry on": the hand waits for the human's card, and there is nothing to skip
+  await expect(skipToResult(page)).rejects.toThrow('Skip to result');
 });

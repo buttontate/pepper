@@ -32,7 +32,7 @@ Things found while building the app that no automated test can judge.
 3. Android only: just after tapping "Carry on" or "Next hand", swipe back. At worst nothing visible should happen. If the app closes or goes blank, note it.
 4. On the smallest phone to hand, the smallest text is readable: the "game to" note, the text in the centre panel, and the bower and trump tags on the cards.
 5. Spades and clubs can be told apart at a glance.
-6. A quick double tap on "Carry on" or "Next hand" never lands on a bid button.
+6. A quick double tap on "Carry on" or "Next hand", or on the table to skip the deal, never lands on a bid button.
 7. iPhone, in Safari: Home shows the note on adding the app to the home screen, Share then Add to Home Screen works, the icon opens the app full screen, and in airplane mode the app opens from the icon and plays.
 8. Android, in Chrome: Home shows an "Add to home screen" button, or after a few seconds a note pointing to the browser's menu; installing works; offline, the app opens from the icon and plays.
 9. After a release: a game left open in the middle of a hand keeps its hand, and the new version arrives at Home or at the next deal without asking anything.

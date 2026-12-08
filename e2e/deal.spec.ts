@@ -1,27 +1,30 @@
 // The deal of a new hand, shown at the table (6.3 step 1, 6.5): held still with the page's clock, seen in a real browser.
 import { expect, test, type Page } from '@playwright/test';
 import { firstToSpeak } from '../src/app/states.ts';
-import { openWith, waiting } from './helpers.ts';
+import { liesOn, middleOf, openWith, stopClock, waiting } from './helpers.ts';
 import { expectCardsWhole, expectNoOverlap, expectNoScroll, expectTapTargets, SIZES } from './layout.ts';
 
 const START = new Date('2026-12-08T12:00:00Z').getTime();
+/** East deals the first hand, so the human is first to call. */
 const SEEDED = './?seed=000102030405060708090a0b0c0d0e0f';
 
-/** Opens Home at Normal speed on a clock of the page's own, and starts a new game. */
+/**
+ * Opens Home on a clock of the page's own, stops the clock, and starts a new game at Normal speed. With the clock
+ * stopped before the tap, a deal, once shown, lasts until the test moves the clock on, however slow the machine: one
+ * that should not have been shown cannot end by itself before the test looks.
+ */
 async function startAtNormal(page: Page): Promise<void> {
   await page.clock.install({ time: START });
   await page.goto(SEEDED);
+  await stopClock(page);
   await page.getByRole('button', { name: 'New game' }).click();
 }
 
 /**
- * Stops the page's clock a moment into the deal, then waits for the page's own animations, which run on real time, to
- * finish. What is left is the deal's last picture: the pack and the cards in the air, the human's cards turned face up.
+ * Waits, while the stopped clock holds the deal, for the page's own animations, which run on real time, to finish.
+ * What is left is the deal's last picture: the pack and the cards in the air, the human's cards turned face up.
  */
 async function holdDeal(page: Page): Promise<void> {
-  await expect(page.getByTestId('deal-layer')).toBeVisible();
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.pauseAt(now + 50);
   await expect(page.getByTestId('deal-layer')).toBeVisible();
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === 'finished'));
   await expect(page.getByTestId('deal-layer')).toBeVisible();
@@ -69,6 +72,26 @@ test('a tap on the table ends the deal at once, and the hand is the ordinary han
   }
 });
 
+// The most natural way to skip the deal: a double tap at the middle of the table, where "3" appears once it ends.
+test('a double tap that skips the deal makes no call, and the call is then made as usual (6.3 step 1)', async ({
+  page,
+}) => {
+  await startAtNormal(page);
+  await expect(page.getByTestId('deal-layer')).toBeVisible();
+  await expect(page.getByTestId('prompt')).toHaveText('East deals.');
+  const at = await middleOf(page.getByTestId('centre'));
+  await page.mouse.dblclick(at.x, at.y);
+  await expect(page.getByTestId('deal-layer')).toHaveCount(0);
+  await expect(page.getByTestId('bid-panel')).toBeVisible();
+  await expect(page.getByTestId('prompt')).toHaveText('Your call.');
+  await expect(page.getByTestId('seat-0')).not.toContainText('bid');
+  const three = page.getByTestId('bid-panel').getByRole('button', { name: '3', exact: true });
+  expect(await liesOn(three, at), 'the second tap fell where "3" is').toBe(true);
+  await page.clock.resume();
+  await three.click();
+  await expect(page.getByTestId('seat-0')).toContainText('bid 3');
+});
+
 test('the menu stays usable during the deal, and closing it does not bring the deal back (6.5)', async ({ page }) => {
   await startAtNormal(page);
   await holdDeal(page);
@@ -83,6 +106,7 @@ test('the menu stays usable during the deal, and closing it does not bring the d
   await expect(page.locator('[data-dealing]')).toHaveCount(0);
 });
 
+// In the three tests below the clock is stopped before the tap that could deal, so a deal shown by mistake stays.
 test('with reduced motion, no deal is shown (6.5)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await startAtNormal(page);
@@ -92,10 +116,12 @@ test('with reduced motion, no deal is shown (6.5)', async ({ page }) => {
 });
 
 test('on Fast, no deal is shown (6.5)', async ({ page }) => {
+  await page.clock.install({ time: START });
   await page.goto(SEEDED);
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Fast' }).click();
   await page.keyboard.press('Escape');
+  await stopClock(page);
   await page.getByRole('button', { name: 'New game' }).click();
   await expect(page.getByTestId('hand').locator('.card')).toHaveCount(6);
   await expect(page.getByTestId('deal-layer')).toHaveCount(0);
@@ -103,10 +129,14 @@ test('on Fast, no deal is shown (6.5)', async ({ page }) => {
 });
 
 test('a saved game opened at Normal shows no deal (6.5)', async ({ page }) => {
+  await page.clock.install({ time: START });
   await openWith(page, firstToSpeak(), '');
+  await stopClock(page);
   await expect(page.getByTestId('hand').locator('.card')).toHaveCount(6);
   await expect(page.getByTestId('deal-layer')).toHaveCount(0);
   await expect(page.locator('[data-dealing]')).toHaveCount(0);
   await page.getByTestId('table').click({ position: { x: 5, y: 300 } });
+  await expect(page.getByTestId('prompt')).not.toHaveText('Tap to carry on.');
   await expect(page.getByTestId('deal-layer')).toHaveCount(0);
+  await expect(page.locator('[data-dealing]')).toHaveCount(0);
 });

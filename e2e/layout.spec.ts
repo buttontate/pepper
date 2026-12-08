@@ -6,12 +6,13 @@ import {
   firstToSpeak,
   handScored,
   southDecides,
+  southHandsOver,
   southMustDeclare,
   southDecidedToLead,
   southMustFollow,
   southToLead,
 } from '../src/app/states.ts';
-import { humanStep, openWith } from './helpers.ts';
+import { humanStep, openWith, stopClock } from './helpers.ts';
 import { expectCardsWhole, expectNoOverlap, expectNoScroll, expectTapTargets, SIZES } from './layout.ts';
 
 const centre = (page: Page) => page.getByTestId('centre');
@@ -63,6 +64,19 @@ const STATES: [string, () => GameState, (page: Page) => Promise<void>][] = [
     },
   ],
   ['the hand result', () => handScored([103, -14]), async () => {}],
+  // The hand holds only "Skip to result". The page's clock is stopped first, or the computer players would play the
+  // hand out at once.
+  [
+    'sitting out, with "Skip to result"',
+    southHandsOver,
+    async (page) => {
+      await page.clock.install();
+      await stopClock(page);
+      await page.getByRole('button', { name: 'Jack of spades' }).click();
+      await tap(page, 'Hand over jack of spades');
+      await expect(page.getByTestId('hand').getByRole('button')).toHaveText(['Skip to result']);
+    },
+  ],
 ];
 
 for (const [name, game, reach] of STATES) {

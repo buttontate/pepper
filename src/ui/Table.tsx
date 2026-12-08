@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { cardCode, sortHand, type Card, type Seat, type SeatView } from '../engine/index.ts';
 import type { Controller, Snapshot } from '../app/controller.ts';
 import {
@@ -47,6 +47,14 @@ export interface TableProps {
 
 /** Where each seat's card lies in the trick: the human below, North above, West left, East right. */
 const SPOTS = ['spot-south', 'spot-west', 'spot-north', 'spot-east'];
+
+/**
+ * How long, in milliseconds, the centre holds back taps after a tap that ends the deal, carries the game on or asks
+ * for the next hand, so that the second tap of a double tap never lands on the panel the first one brought up. Phones
+ * wait about 300 ms for a second tap before taking a first one as a single tap, so a double tap's second tap comes
+ * sooner than this; nobody sees a new panel, reads it and chooses in 400 ms.
+ */
+export const SETTLE_MS = 400;
 
 /**
  * `deal`: the deal being shown, if any (6.3 step 1). While it plays nobody's turn is marked, since nobody may act yet,
@@ -137,6 +145,21 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
     setDraftState(draft);
   }
   const [handedOver, setHandedOver] = useState<{ hand: number; card: Card } | null>(null);
+  // True for SETTLE_MS after a tap that brought up a new panel. Nothing shows it: the centre only holds back taps, and
+  // marks itself aria-disabled meanwhile, for assistive technology and so that the browser tests' clicks wait.
+  const [settling, setSettling] = useState(false);
+  useEffect(() => {
+    if (!settling) return;
+    const timer = setTimeout(() => setSettling(false), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [settling]);
+  // Does what a tap that brings up a new panel asks, then lets the centre settle. Only a finger's tap counts: a key
+  // press's click counts no taps in `detail`, and a second key press cannot land on the new panel, since the focus
+  // does not move onto it by itself.
+  const afterTap = (event: MouseEvent, action: () => void) => {
+    action();
+    if (event.detail > 0) setSettling(true);
+  };
   const mine = view.toAct === view.seat;
   const declaring =
     mine &&
@@ -189,12 +212,12 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
   const onTableTap = (event: MouseEvent) => {
     const target = event.target as Element;
     if (deal !== null) {
-      if (target.closest('.strip') === null) controller.endDeal();
+      if (target.closest('.strip') === null) afterTap(event, () => controller.endDeal());
       return;
     }
     if (!snap.waitingForTap) return;
     if (target.closest('.strip, [data-testid="carry-on"]') !== null) return;
-    controller.carryOn();
+    afterTap(event, () => controller.carryOn());
   };
   const sitsOutUnfinished = view.sittingOut === view.seat && view.phase !== 'handEnd' && view.phase !== 'gameOver';
   const showTrick = !snap.waitingForTap && (view.phase === 'play' || view.phase === 'trickEnd');
@@ -212,13 +235,20 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
   if (deal !== null) {
     // The centre shows the deal, not a panel, even when the first call is the human's (6.3 step 1).
   } else if (snap.waitingForTap) {
-    panel = <CarryOnPanel view={view} notice={snap.notice} onCarryOn={() => controller.carryOn()} />;
+    panel = (
+      <CarryOnPanel
+        view={view}
+        notice={snap.notice}
+        onCarryOn={(event) => afterTap(event, () => controller.carryOn())}
+      />
+    );
   } else if (view.phase === 'gameOver') {
     panel = (
       <GameOverPanel view={view} onNewGame={onNewGame} onScoreSheet={onScoreSheet} onHome={() => controller.goHome()} />
     );
-  } else if (view.phase === 'handEnd') panel = <ResultPanel view={view} onNext={() => controller.nextHand()} />;
-  else if (mine && view.phase === 'bidding') panel = <BidPanel view={view} onCall={(a) => controller.act(a)} />;
+  } else if (view.phase === 'handEnd') {
+    panel = <ResultPanel view={view} onNext={(event) => afterTap(event, () => controller.nextHand())} />;
+  } else if (mine && view.phase === 'bidding') panel = <BidPanel view={view} onCall={(a) => controller.act(a)} />;
   else if (declaring) {
     panel = <DeclarePanel view={view} draft={draft} onDraft={setDraftState} onConfirm={sendDeclaration} />;
   } else if (handingOver) panel = <HandOverPanel card={picked} onConfirm={sendHandOver} />;
@@ -243,7 +273,16 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
       <div className="area-west">
         <SeatBlock view={view} seat={1} deal={deal} />
       </div>
-      <div className="centre" data-testid="centre" data-region="centre">
+      <div
+        className="centre"
+        data-testid="centre"
+        data-region="centre"
+        aria-disabled={settling || undefined}
+        onClickCapture={(event) => {
+          // A tap while the centre settles is the second of a double tap: it goes no further.
+          if (settling && event.detail > 0) event.stopPropagation();
+        }}
+      >
         {showTrick && <TrickArea view={view} />}
         {!showTrick && panel}
       </div>

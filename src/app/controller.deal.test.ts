@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../engine/index.ts';
 import { pass } from '../engine/testkit.ts';
+import { LONG_ABSENCE_MS } from './controller.ts';
 import { harness, opened, type Options } from './controller.testkit.ts';
 import { firstToSpeak, handScored, handScoredByNorth } from './states.ts';
 
@@ -168,6 +169,39 @@ describe('the controller: the deal is shown', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(h.snap().showingDeal).toBeNull();
     expect(h.asks).toHaveLength(0);
+  });
+  type Opened = ReturnType<typeof opened>;
+  it.each([
+    [
+      'behind a panel opened while "Next hand" waits for its safe point',
+      (h: Opened) => h.controller.pause(),
+      (h: Opened) => h.controller.resume(),
+    ],
+    [
+      'once a long absence during that wait has the game wait for a tap',
+      async (h: Opened) => {
+        h.setHidden(true);
+        await vi.advanceTimersByTimeAsync(LONG_ABSENCE_MS + 1);
+        h.setHidden(false);
+      },
+      (h: Opened) => h.controller.carryOn(),
+    ],
+  ])('begins no deal %s, and play then goes on as after any deal (6.5, 8.2)', async (_when, meanwhile, then) => {
+    let reachSafePoint = () => {};
+    const atSafePoint = () => new Promise<void>((resolve) => (reachSafePoint = resolve));
+    const h = opened(handScored(), { hold: true, reducedMotion: false, atSafePoint });
+    h.controller.nextHand();
+    await meanwhile(h);
+    reachSafePoint();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.view().handNumber).toBe(2);
+    expect(h.snap().showingDeal).toBeNull();
+    then(h);
+    expect(h.snap().showingDeal).toBeNull();
+    await vi.advanceTimersByTimeAsync(899);
+    expect(h.asks).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.asks).toHaveLength(1);
   });
   it("refuses the human's call while the deal is shown (8.2)", async () => {
     const h = opened(handScoredByNorth(), { hold: true, reducedMotion: false });
