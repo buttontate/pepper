@@ -193,25 +193,71 @@ export function whyNotPlayable(view: SeatView, card: Card): string {
   return text;
 }
 
-export function trumpLine(view: SeatView): string {
-  if (view.trump === null) return '';
+export type TeamName = 'us' | 'them';
+/** Seats 0 (You) and 2 (North) are Us; seats 1 and 3 are Them. */
+export const teamOf = (seat: Seat): TeamName => (seat % 2 === 0 ? 'us' : 'them');
+
+/** The trump line in two parts: the head, and the tricks each side has won once a trick has been played. */
+export function trumpLineParts(view: SeatView): { head: string; tricks: [number, number] | null } | null {
+  if (view.trump === null) return null;
   const head = view.trump === NO_TRUMP ? 'No trump' : `Trump ${SUIT_SYMBOLS[view.trump]}`;
-  if (view.tricks.length === 0) return head;
-  return `${head} ${DOT} tricks: Us ${view.tricksWon[0]}, Them ${view.tricksWon[1]}`;
+  return { head, tricks: view.tricks.length === 0 ? null : [view.tricksWon[0], view.tricksWon[1]] };
 }
 
-export const scoreLine = (scores: [number, number]): string => `Us ${num(scores[0])} ${DOT} Them ${num(scores[1])}`;
+export function trumpLine(view: SeatView): string {
+  const parts = trumpLineParts(view);
+  if (parts === null) return '';
+  if (parts.tricks === null) return parts.head;
+  return `${parts.head} ${DOT} tricks: Us ${parts.tricks[0]}, Them ${parts.tricks[1]}`;
+}
+
+/** A trump as a key: its name, its symbol (none at no trump) and whether the symbol is red. */
+export function trumpKey(trump: Trump): { name: string; symbol: string; red: boolean } {
+  if (trump === NO_TRUMP) return { name: 'No trump', symbol: '', red: false };
+  return {
+    name: capital(SUIT_NAMES[trump] as string),
+    symbol: SUIT_SYMBOLS[trump] as string,
+    red: trump === 1 || trump === 2,
+  };
+}
+
+export const scoreParts = (scores: [number, number]): [string, string] => [
+  `Us ${num(scores[0])}`,
+  `Them ${num(scores[1])}`,
+];
+export const scoreLine = (scores: [number, number]): string => scoreParts(scores).join(` ${DOT} `);
 export const GAME_TO = 'Game to 30';
 
-export function seatNotes(view: SeatView, seat: Seat): string[] {
-  const notes: string[] = [];
+export type NoteKind = 'dealer' | 'passed' | 'bid' | 'alone' | 'sitting-out';
+
+export function seatNoteItems(view: SeatView, seat: Seat): { kind: NoteKind; text: string }[] {
+  const notes: { kind: NoteKind; text: string }[] = [];
   const led = view.tricks.some((trick) => trick.cards.length > 0);
-  if (view.dealer === seat) notes.push('dealer');
+  if (view.dealer === seat) notes.push({ kind: 'dealer', text: 'dealer' });
   const call = view.calls[seat];
-  if (call !== null && call !== undefined && (!led || view.bidder === seat)) notes.push(callText(call));
-  if (view.bidder === seat && (view.mode === 'card' || view.mode === 'alone')) notes.push('alone');
-  if (view.sittingOut === seat) notes.push('sitting out');
+  if (call !== null && call !== undefined && (!led || view.bidder === seat)) {
+    notes.push({ kind: call === 'pass' ? 'passed' : 'bid', text: callText(call) });
+  }
+  if (view.bidder === seat && (view.mode === 'card' || view.mode === 'alone'))
+    notes.push({ kind: 'alone', text: 'alone' });
+  if (view.sittingOut === seat) notes.push({ kind: 'sitting-out', text: 'sitting out' });
   return notes;
+}
+
+export const seatNotes = (view: SeatView, seat: Seat): string[] => seatNoteItems(view, seat).map((n) => n.text);
+
+/** The bid that stands, split for the headline; null when none stands or the dealer is forced to bid. */
+export function bidToBeat(view: SeatView): { who: string; bid: string; team: TeamName; peppers: 0 | 1 | 2 } | null {
+  if (view.bid === null) return null;
+  const high = view.calls.findIndex((call) => call === view.bid);
+  if (high < 0) return null;
+  const seat = high as Seat;
+  return {
+    who: seatName(seat),
+    bid: bidName(view.bid),
+    team: teamOf(seat),
+    peppers: view.bid === 6 ? 1 : view.bid === 7 ? 2 : 0,
+  };
 }
 
 /**

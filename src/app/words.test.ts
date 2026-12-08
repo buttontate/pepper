@@ -26,10 +26,19 @@ import {
   seatName,
   seatNotes,
   seatSpeech,
+  trumpButton,
+  bidToBeat,
+  scoreLine,
+  scoreParts,
+  seatNoteItems,
+  teamOf,
+  trumpKey,
   trumpLine,
+  trumpLineParts,
   trumpNote,
   whyNotPlayable,
 } from './words.ts';
+import { firstToSpeak, forcedDealer, midTrick, southDecides, southSitsOut, southToLead } from './states.ts';
 
 const S = 0,
   H = 1,
@@ -315,5 +324,58 @@ describe('the lines on the table (6.2)', () => {
       'East deals.',
       'You deal.',
     ]);
+  });
+});
+
+describe('parts for the Midnight look (Midnight)', () => {
+  const west = () => run(gameFromDeal({ hands: DEAL_A, dealer: 1 }), bid(2, 3), pass(3));
+  const seats = [0, 1, 2, 3] as const;
+
+  it('puts seats 0 and 2 on Us and seats 1 and 3 on Them (Midnight)', () => {
+    expect(seats.map(teamOf)).toEqual(['us', 'them', 'us', 'them']);
+  });
+  it('gives each seat note a kind (Midnight)', () => {
+    const view = viewFor(west(), 0);
+    expect(seatNoteItems(view, 1)).toEqual([{ kind: 'dealer', text: 'dealer' }]);
+    expect(seatNoteItems(view, 2)).toEqual([{ kind: 'bid', text: 'bid 3' }]);
+    expect(seatNoteItems(view, 3)).toEqual([{ kind: 'passed', text: 'passed' }]);
+    const out = viewFor(southSitsOut(), 0);
+    expect(seats.flatMap((s) => seatNoteItems(out, s)).map((n) => n.kind)).toContain('sitting-out');
+    expect(seats.flatMap((s) => seatNoteItems(out, s)).map((n) => n.kind)).toContain('alone');
+  });
+  it('keeps seatNotes equal to the texts of seatNoteItems (Midnight)', () => {
+    for (const game of [firstToSpeak(), southDecides(), southToLead(), southSitsOut(), west()]) {
+      const view = viewFor(game, 0);
+      for (const s of seats) expect(seatNoteItems(view, s).map((n) => n.text)).toEqual(seatNotes(view, s));
+    }
+  });
+  it('splits the bid to beat and says nothing without one (Midnight)', () => {
+    const view = viewFor(west(), 0);
+    expect(bidToBeat(view)).toEqual({ who: 'North', bid: '3', team: 'us', peppers: 0 });
+    const beat = bidToBeat(view)!;
+    expect(`${beat.who} bid ${beat.bid}.`).toBe(bidPrompt(view)[0]);
+    const little = bidToBeat(viewFor(run(gameFromDeal({ hands: DEAL_A, dealer: 2 }), bid(3, 6)), 0));
+    expect(little).toEqual({ who: 'East', bid: 'little pepper', team: 'them', peppers: 1 });
+    expect(bidToBeat(viewFor(run(gameFromDeal({ hands: DEAL_A, dealer: 2 }), bid(3, 7)), 0))?.peppers).toBe(2);
+    expect(bidToBeat(viewFor(firstToSpeak(), 0))).toBeNull();
+    expect(bidToBeat(viewFor(forcedDealer(), 0))).toBeNull();
+  });
+  it('splits a trump into name, symbol and colour (Midnight)', () => {
+    for (const t of [0, 1, 2, 3, NO_TRUMP] as Trump[]) {
+      const key = trumpKey(t);
+      expect([key.name, key.symbol].filter(Boolean).join(' ')).toBe(trumpButton(t));
+      expect(key.red).toBe(t === 1 || t === 2);
+    }
+    expect(trumpKey(NO_TRUMP)).toEqual({ name: 'No trump', symbol: '', red: false });
+  });
+  it('splits the score into two parts with a real minus sign (Midnight)', () => {
+    expect(scoreParts([14, -9])).toEqual(['Us 14', 'Them −9']);
+    expect(scoreParts([14, -9]).join(' · ')).toBe(scoreLine([14, -9]));
+  });
+  it('splits the trump line into a head and the tricks (Midnight)', () => {
+    expect(trumpLineParts(viewFor(firstToSpeak(), 0))).toBeNull();
+    expect(trumpLineParts(viewFor(southBids(4, S), 0))).toEqual({ head: 'Trump ♠︎', tricks: null });
+    expect(trumpLineParts(viewFor(midTrick(), 0))).toEqual({ head: 'Trump ♠︎', tricks: [1, 0] });
+    expect(trumpLine(viewFor(midTrick(), 0))).toBe('Trump ♠︎ · tricks: Us 1, Them 0');
   });
 });
