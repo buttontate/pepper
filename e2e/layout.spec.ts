@@ -237,6 +237,41 @@ for (const [name, css] of [
   });
 }
 
+// The headline comes in as the panel appears (Midnight). A pepper's words are nearly as wide as the centre, so from the
+// first frame of that entrance they must stay inside it: GitHub's Linux runner caught "Little pepper", drawn at 1.15 times
+// its size, running past the centre at 320 by 450. The entrance is started again and held at its first frame.
+for (const [pepper, bidOf] of [
+  ['a little pepper', 6],
+  ['a big pepper', 7],
+] as const) {
+  for (const [name, css] of [
+    ['the usual font', ''],
+    ['a wide font', WIDE_FONT],
+  ] as const) {
+    test(`${pepper} to beat stays inside the centre from the headline's first frame, at every size, in ${name} (6.2, Midnight)`, async ({
+      page,
+    }) => {
+      await openWith(page, run(gameFromDeal({ hands: DEAL_A, dealer: 2 }), bid(3, bidOf)));
+      if ((await waiting(page)) === 'carry-on') await centre(page).getByRole('button', { name: 'Carry on' }).click();
+      await expect(page.getByTestId('bid-panel').locator('.hb-num')).toBeVisible();
+      if (css) await page.addStyleTag({ content: css });
+      await page.locator('.hb-num').evaluate((num) => {
+        num.style.animation = 'none';
+        num.getBoundingClientRect();
+        num.style.animation = '';
+        for (const entrance of num.getAnimations()) {
+          entrance.pause();
+          entrance.currentTime = 0;
+        }
+      });
+      for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        await expectNoScroll(page, `at the headline's first frame in ${name} at ${width} by ${height}`);
+      }
+    });
+  }
+}
+
 // The trick's cards keep the face they had before Midnight: 0.9rem (14.4px) at 44 wide, in proportion at 56 wide.
 test('a trick card keeps its face size, 14.4px on a short screen and 18.3px on a tall one (6.6, Midnight)', async ({
   page,

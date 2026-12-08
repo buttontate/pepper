@@ -175,7 +175,7 @@ Motion happens only under `prefers-reduced-motion: no-preference`. The card's ri
 
 - The turn glow eases from seat to seat (`transition: box-shadow 200ms ease-out` on `.seat`).
 - A tracker slot fills over 200ms (`background-color`).
-- The headline number scales from 1.15 to 1 over 180ms as the panel appears.
+- The headline number scales from 1.15 to 1 over 180ms as the panel appears. A pepper's words grow from 0.85 to 1 instead: they are nearly as wide as the centre, and at 1.15 they ran past it (found by GitHub's Linux runner, after 0.3.0 was merged).
 
 Nothing loops or pulses: a computer player may think for a while, and a pulsing glow would nag. Add no transition to `.card`, because `e2e/phone.spec.ts` expects exactly 0.12s.
 

@@ -935,14 +935,28 @@
 .game-over-line[data-winner='them'] {
   color: var(--them);
 }
-/* The headline's number settles into place as the panel appears. */
+/*
+ * The headline's number settles into place as the panel appears. A pepper's words are nearly as wide as the centre: drawn
+ * larger, they would run past it, so they grow into place instead, never larger than they end.
+ */
 @media (prefers-reduced-motion: no-preference) {
   .hb-num {
     animation: hb-settle 180ms ease-out;
   }
+  .high-bid[data-pepper] .hb-num {
+    animation-name: hb-grow;
+  }
   @keyframes hb-settle {
     from {
       transform: scale(1.15);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes hb-grow {
+    from {
+      transform: scale(0.85);
     }
     to {
       transform: none;
