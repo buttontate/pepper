@@ -1,7 +1,8 @@
-import type { Bid } from './bids.ts';
+import { isPepper, type Bid } from './bids.ts';
 import type { Card, Trump } from './cards.ts';
 import { dealHands, nextBelow, rngFromSeed } from './rng.ts';
-import type { Action, GameState, HandState, Seat, Settings } from './types.ts';
+import { gameWinner, scoreHand } from './scoring.ts';
+import type { Action, GameState, HandResult, HandState, Opinion, Seat, Settings } from './types.ts';
 
 export const DEFAULT_SETTINGS: Settings = { lowestBid: 3, noTrumpLead: 'left' };
 
@@ -84,14 +85,68 @@ export function legalActions(state: GameState): Action[] {
     case 'handover':
       if (seat === null) return [];
       return [...(h.hands[seat] as Card[])].sort((a, b) => a - b).map((card) => ({ type: 'handover', seat, card }));
+    case 'opinion':
+      if (seat === null) return [];
+      return (['yes', 'maybe', 'no'] as Opinion[]).map((opinion) => ({ type: 'opinion', seat, opinion }));
+    case 'decision':
+      if (seat === null) return [];
+      return [
+        { type: 'decide', seat, play: true },
+        { type: 'decide', seat, play: false },
+      ];
     default:
       return [];
   }
 }
 
-/** Where every declaration ends. Who gives the opinion, and the start of play, come in Task 7. */
-function afterDeclaration(h: HandState): void {
-  h.phase = h.trump === 3 ? 'play' : 'opinion';
+/** Scores the hand, adds it to the history and the scores, and moves to handEnd. Task 9 reuses it for hands that were played. */
+function finishHand(state: GameState, h: HandState, letGo: boolean): GameState {
+  const bidder = h.bidder as Seat;
+  const bid = h.bid as Bid;
+  const side = bidder % 2;
+  const bidderTricks = h.tricksWon[side] as number;
+  const otherTricks = h.tricksWon[1 - side] as number;
+  const { bidding, other } = scoreHand({ bid, letGo, bidderTricks, otherTricks });
+  const points: [number, number] = side === 0 ? [bidding, other] : [other, bidding];
+  const scoresAfter: [number, number] = [state.scores[0] + points[0], state.scores[1] + points[1]];
+  const result: HandResult = {
+    number: h.number,
+    dealer: h.dealer,
+    bidder,
+    bid,
+    forced: h.forced,
+    trump: h.trump as Trump,
+    mode: h.mode ?? 'together',
+    letGo,
+    tricks: [h.tricksWon[0], h.tricksWon[1]],
+    stoppedEarly: !letGo && isPepper(bid) && bidderTricks + otherTricks < 6,
+    points,
+    scoresAfter,
+  };
+  h.result = result;
+  h.phase = 'handEnd';
+  h.toAct = null;
+  return { ...state, scores: scoresAfter, history: [...state.history, result], winner: gameWinner(scoresAfter) };
+}
+
+/** Where every declaration ends. Clubs is played at once, with the bidder to lead; any other suit goes to the other team (5.8 rules 3 and 6). */
+function afterDeclaration(state: GameState, h: HandState): void {
+  const bidder = h.bidder as Seat;
+  if (h.trump === 3) {
+    h.phase = 'play';
+    h.toAct = bidder;
+    return;
+  }
+  const l = left(bidder);
+  if (state.human === l || state.human === partnerOf(l)) {
+    h.decisionBy = state.human;
+    h.opinionBy = partnerOf(state.human as Seat);
+  } else {
+    h.opinionBy = l;
+    h.decisionBy = partnerOf(l);
+  }
+  h.phase = 'opinion';
+  h.toAct = h.opinionBy;
 }
 
 function sameAction(a: Action, b: Action): boolean {
@@ -133,7 +188,7 @@ export function applyAction(state: GameState, action: Action): GameState {
         h.sittingOut = p;
         h.setAside = [...(h.hands[p] as Card[])].sort((a, b) => a - b);
         h.hands[p] = [];
-        afterDeclaration(h);
+        afterDeclaration(state, h);
       } else {
         h.phase = 'partner';
         h.toAct = action.seat;
@@ -142,7 +197,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
     case 'partner': {
       h.mode = action.mode;
-      if (action.mode === 'together') afterDeclaration(h);
+      if (action.mode === 'together') afterDeclaration(state, h);
       else {
         h.phase = 'discard';
         h.toAct = action.seat;
@@ -164,7 +219,21 @@ export function applyAction(state: GameState, action: Action): GameState {
       h.hands[bidder] = [...(h.hands[bidder] as Card[]), action.card].sort((a, b) => a - b);
       h.handedOver = action.card;
       h.sittingOut = p;
-      afterDeclaration(h);
+      afterDeclaration(state, h);
+      break;
+    }
+    case 'opinion': {
+      h.opinion = action.opinion;
+      h.phase = 'decision';
+      h.toAct = h.decisionBy;
+      break;
+    }
+    case 'decide': {
+      h.letGo = !action.play;
+      if (action.play) {
+        h.phase = 'play';
+        h.toAct = h.bidder;
+      } else return { ...finishHand(state, h, true), turn: state.turn + 1, hand: h };
       break;
     }
     default:
