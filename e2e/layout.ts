@@ -1,4 +1,4 @@
-// The three assertions of spec 11.1 item 8.
+// The three assertions of spec 11.1 item 8, and the shape of the cards (6.6).
 import { expect, type Page } from '@playwright/test';
 
 const TAPPABLE = 'button, a[href], input, select, textarea, [role="button"]';
@@ -90,4 +90,47 @@ export async function expectTapTargets(page: Page, label = ''): Promise<void> {
     return out;
   }, TAPPABLE);
   expect(problems, `tap targets ${label}`).toEqual([]);
+}
+
+/**
+ * Spec 6.6 (the owner, 2026-12-08): every card shown, in the hand and in the trick, is 5 wide to 7 high and holds all
+ * its words, and no card covers another. The ratio may be off by 0.05 for rounding; a word may stand out of its card,
+ * and two cards may meet, by half a pixel.
+ */
+export async function expectCardsWhole(page: Page, label = ''): Promise<void> {
+  const problems = await page.evaluate(() => {
+    const out: string[] = [];
+    const cards = [...document.querySelectorAll('[data-testid="hand"] .card, [data-testid="trick-area"] .card')].filter(
+      (card) => card.getBoundingClientRect().width > 0 && getComputedStyle(card).visibility !== 'hidden',
+    );
+    const name = (card: Element) => card.getAttribute('data-card') ?? '';
+    cards.forEach((card, i) => {
+      const box = card.getBoundingClientRect();
+      const ratio = box.width / box.height;
+      if (ratio < 0.664 || ratio > 0.764)
+        out.push(`${name(card)} is ${Math.round(box.width)} by ${Math.round(box.height)}`);
+      for (const word of card.querySelectorAll('.rank, .suit, .bower, .tag, .from-north')) {
+        const w = word.getBoundingClientRect();
+        if (
+          w.left < box.left - 0.5 ||
+          w.top < box.top - 0.5 ||
+          w.right > box.right + 0.5 ||
+          w.bottom > box.bottom + 0.5
+        )
+          out.push(`${name(card)}: "${word.textContent ?? ''}" leaves the card`);
+      }
+      for (const other of cards.slice(i + 1)) {
+        const o = other.getBoundingClientRect();
+        if (
+          box.left < o.right - 0.5 &&
+          o.left < box.right - 0.5 &&
+          box.top < o.bottom - 0.5 &&
+          o.top < box.bottom - 0.5
+        )
+          out.push(`${name(card)} and ${name(other)} overlap`);
+      }
+    });
+    return out;
+  });
+  expect(problems, `cards ${label}`).toEqual([]);
 }

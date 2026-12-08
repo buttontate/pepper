@@ -135,26 +135,38 @@
   min-width: 0;
   min-height: 0;
 }
+/*
+ * The trick, as cards lie on a table: a card is 44 wide and so 61.6 high (6.6). The trick takes the height the centre
+ * gives it, from three cards high, where North, West and East, and South stand in three rows, down to two, a cross,
+ * where West and East are level with the gap between North and South. Its four rows are equal: North fills the top
+ * two, South the bottom two, and West and East the middle two. North and South have a column to themselves, so no
+ * card covers another's words. The trick is as high with no cards as with four, so that no card moves as it fills.
+ */
 .trick {
   display: grid;
-  grid-template: 1fr 1fr 1fr / 1fr 1fr 1fr;
+  flex: 1 1 auto;
+  grid-template: repeat(4, minmax(0, 1fr)) / repeat(3, 1fr);
   place-items: center;
-  min-height: 160px;
+  min-height: calc(2 * 44px * 7 / 5 + 4px);
+  max-height: calc(3 * 44px * 7 / 5 + 8px);
 }
 .spot-north {
-  grid-area: 1 / 2;
+  grid-area: 1 / 2 / 3;
+  align-self: start;
 }
 .spot-west {
-  grid-area: 2 / 1;
+  grid-area: 2 / 1 / 4;
 }
 .spot-east {
-  grid-area: 2 / 3;
+  grid-area: 2 / 3 / 4;
 }
 .spot-south {
-  grid-area: 3 / 2;
+  grid-area: 3 / 2 / 5;
+  align-self: end;
 }
+/* Shown only before the first card is led, so it may have the whole middle column. */
 .notice {
-  grid-area: 2 / 2;
+  grid-area: 1 / 2 / 5;
   margin: 0;
   font-size: 0.8rem;
   text-align: center;
@@ -170,26 +182,34 @@
   padding: 0 8px 4px;
   text-align: center;
 }
-/* Six cards side by side, none over another: each at least 44 wide (6 x 44 + 5 x 4 = 284, inside 320) and at most 64. */
+/*
+ * Six cards side by side, none over another, each the shape of a playing card (6.6): at least 44 wide
+ * (6 x 44 + 5 x 4 = 284, inside 320) and at most 64, and so 61.6 to 89.6 high. An empty hand keeps the smallest height.
+ */
 .hand {
   display: grid;
   grid-template-columns: repeat(6, minmax(44px, 64px));
   gap: 4px;
+  align-items: start;
   justify-content: center;
-  min-height: 64px;
+  min-height: calc(44px * 7 / 5);
   /* Room for a raised card below the trump line. */
   margin-top: 8px;
 }
+/*
+ * Every card has the proportions of a poker-size playing card, 5 wide to 7 high (6.6, the owner, 2026-12-08). Its
+ * words lie wholly on it: the rank and suit at the top, side by side as in a card's corner, the bower word below them,
+ * and at the foot "led" and "wins" in the trick, or the mark of a card from North in the hand.
+ */
 .card {
   position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   min-width: 44px;
-  height: 64px;
-  padding: 0;
+  aspect-ratio: 5 / 7;
+  padding: 2px 0;
   border: 1px solid #333;
   border-radius: 6px;
   background: #fff;
@@ -199,14 +219,13 @@
 }
 .card.small {
   width: 44px;
-  height: 50px;
   min-width: 0;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
 }
 .face {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 .face[data-red='true'] {
   color: #c62828;
@@ -214,18 +233,21 @@
 .rank {
   font-weight: 700;
 }
+.bower {
+  flex-basis: 100%;
+  text-align: center;
+}
 .bower,
-.tag {
+.tag,
+.from-north {
   font-size: 0.6rem;
   font-weight: 700;
   text-transform: uppercase;
 }
+/* The words at the foot: the first of them takes the space between, and any other follows it. */
+.face + .tag,
 .from-north {
-  position: absolute;
-  top: 1px;
-  left: 3px;
-  font-size: 0.65rem;
-  font-weight: 700;
+  margin-top: auto;
 }
 /* Playable cards are raised and the others dimmed: position as well as shade (spec 6.2, 6.7). */
 .card[data-state='playable'],
@@ -486,12 +508,10 @@
   .area-side .backs {
     margin-top: 0;
   }
+  /* The cards are the smallest that can be tapped, 44 wide and so 61.6 high, keeping their shape. */
   .hand {
-    min-height: 52px;
+    grid-template-columns: repeat(6, 44px);
     margin-top: 4px;
-  }
-  .hand .card {
-    height: 52px;
   }
   .prompt {
     min-height: 2.6em;

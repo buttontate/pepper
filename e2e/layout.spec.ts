@@ -1,6 +1,7 @@
-// Spec 11.1 item 8: seven sizes, each checked in each state, with three assertions.
+// Spec 11.1 item 8: seven sizes, each checked in each state, with three assertions; and the cards' shape (6.6).
 import { expect, test, type Page } from '@playwright/test';
 import type { GameState } from '../src/engine/index.ts';
+import { decide, discard, handover, opinion, partner, playCards, run, trump } from '../src/engine/testkit.ts';
 import {
   firstToSpeak,
   handScored,
@@ -11,7 +12,7 @@ import {
   southToLead,
 } from '../src/app/states.ts';
 import { humanStep, openWith } from './helpers.ts';
-import { expectNoOverlap, expectNoScroll, expectTapTargets } from './layout.ts';
+import { expectCardsWhole, expectNoOverlap, expectNoScroll, expectTapTargets } from './layout.ts';
 
 const SIZES = [
   [320, 450],
@@ -25,6 +26,17 @@ const SIZES = [
 const centre = (page: Page) => page.getByTestId('centre');
 const tap = (page: Page, name: string | RegExp) => centre(page).getByRole('button', { name }).click();
 const allEight = () => firstToSpeak({ lowestBid: 1, noTrumpLead: 'left' });
+/** South named hearts and took a card: North handed over the jack of hearts and sits out. South leads. */
+const rightBowerFromNorth = () =>
+  run(
+    southMustDeclare(),
+    trump(0, 1),
+    partner(0, 'card'),
+    discard(0, '9D'),
+    handover(2, 'JH'),
+    opinion(1, 'maybe'),
+    decide(3, true),
+  );
 
 const STATES: [string, () => GameState, (page: Page) => Promise<void>][] = [
   [
@@ -49,6 +61,16 @@ const STATES: [string, () => GameState, (page: Page) => Promise<void>][] = [
   // Scores of three digits and below zero, for the score strip at 320 pixels.
   ['play it or let them have it', () => southDecides(6, [103, -14]), async () => {}],
   ['play', southMustFollow, async () => {}],
+  // The most words a card in the hand carries: its rank, its suit, "Right" and the mark of a card from North.
+  [
+    'play, holding the right bower that North handed over',
+    rightBowerFromNorth,
+    async (page) => {
+      const jack = page.getByTestId('hand').locator('[data-card="JH"]');
+      await expect(jack.locator('.bower')).toHaveText('Right');
+      await expect(jack.locator('.from-north')).toHaveCount(1);
+    },
+  ],
   ['the hand result', () => handScored([103, -14]), async () => {}],
 ];
 
@@ -63,6 +85,7 @@ for (const [name, game, reach] of STATES) {
       await expectNoScroll(page, label);
       await expectNoOverlap(page, label);
       await expectTapTargets(page, label);
+      await expectCardsWhole(page, label);
     }
   });
 }
@@ -83,9 +106,34 @@ for (const [name, game] of TALK) {
       await expectNoScroll(page, label);
       await expectNoOverlap(page, label);
       await expectTapTargets(page, label);
+      await expectCardsWhole(page, label);
     }
   });
 }
+
+// The owner, 2026-12-08: on the winning card "Wins" was half off. The jack of clubs, led as the left bower and winning,
+// carries the most words a card can: its rank, its suit, "Left", "Led" and "Wins". The app clears a finished trick
+// after a pause, so the page's clock is held while the trick shows.
+test('a finished trick fits at every size: the winner was led and is a bower (6.2, 6.6, 11.1 item 8)', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openWith(page, playCards(southToLead(), 'JC 10S 9S 9C'), '');
+  await humanStep(page);
+  await page.clock.pauseAt(Date.now() + 100);
+  const trick = page.getByTestId('trick-area');
+  await expect(trick.locator('.card')).toHaveCount(4);
+  await expect(trick.locator('[data-card="JC"][data-wins="true"][data-led="true"] .bower')).toHaveText('Left');
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    const label = `in a finished trick at ${width} by ${height}`;
+    await expectNoScroll(page, label);
+    await expectNoOverlap(page, label);
+    await expectTapTargets(page, label);
+    await expectCardsWhole(page, label);
+  }
+  await expect(trick.locator('.card')).toHaveCount(4);
+});
 
 // A wider typeface than this machine's must not squeeze the score: GitHub's Linux runner found that it did.
 // Verdana (Windows, Mac) and DejaVu Sans (Linux) are among the widest common sans-serif faces.
@@ -98,6 +146,7 @@ test('a wide font squeezes nothing in the score strip at 320 by 450 (6.2, 11.1 i
   await expectNoScroll(page, label);
   await expectNoOverlap(page, label);
   await expectTapTargets(page, label);
+  await expectCardsWhole(page, label);
 });
 
 test('turning the phone during the discard keeps the choice (11.1 item 8, 11.2 item 5)', async ({ page }) => {

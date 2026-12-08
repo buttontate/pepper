@@ -332,6 +332,8 @@ Then the new totals and one button: "Next hand", or "See result" when the game i
 
 Phone-first, upright. A plain card-table look with original artwork: cards drawn in code with a large rank and suit so they read at phone size, and no picture-card art. One theme. Wording is short, sentence case, and says what to do next.
 
+*The owner's decision, 2026-12-08: every card, in the hand and in the trick, has the proportions of a poker-size playing card, 5 wide to 7 high, and every word on it — rank, suit, bower word, "led", "wins", the mark of a card from North — lies wholly on the card. Details: `2026-12-08-card-shape-design.md`.*
+
 On wider screens the table is centred at a comfortable width. A phone on its side gets its own arrangement of the same parts and must be playable without scrolling.
 
 ### 6.7 Accessibility
