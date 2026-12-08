@@ -30,7 +30,7 @@ Things found while building the app that no automated test can judge.
 1. At normal speed, each computer player's announcement can be read before the next one, and a finished trick stays long enough to see who won it.
 2. Android only: with a game in progress, open the app from its icon, tap one of your cards, then swipe back from the edge of the screen (or press Back). Home should appear, and you should still be in the app. If the app closes, or the phone's own home screen appears, note it.
 3. Android only: just after tapping "Carry on" or "Next hand", swipe back. At worst nothing visible should happen. If the app closes or goes blank, note it.
-4. On the smallest phone to hand, the smallest text is readable: the "game to" note, the text in the centre panel, and the bower and trump tags on the trick's cards. The rank and suit on the cards in your hand read at a glance.
+4. On the smallest phone to hand, the smallest text is readable: the "game to" note, the text in the centre panel, and the bower and trump tags on the trick's cards. The rank and suit on the cards in your hand read at a glance. Your trumps, the left bower included, stand out on a gold face, also when greyed, and a red trump on gold is easy to read.
 5. Spades and clubs can be told apart at a glance.
 6. A quick double tap on "Carry on" or "Next hand", or on the table to skip the deal, never lands on a bid button.
 7. iPhone, in Safari: Home shows the note on adding the app to the home screen, Share then Add to Home Screen works, the icon opens the app full screen, and in airplane mode the app opens from the icon and plays.

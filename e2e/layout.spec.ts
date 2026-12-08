@@ -71,6 +71,17 @@ const STATES: [string, () => GameState, (page: Page) => Promise<void>][] = [
       await expect(jack.locator('.from-north')).toHaveCount(1);
     },
   ],
+  // Trumps on a gold face (the owner, 2026-12-08): the hand's trumps may be played, or may not.
+  ['play, holding trumps that may be played', southToLead, async () => {}],
+  [
+    'play, holding trumps that may not be played',
+    // West won trick 1 with the ace of diamonds and led the king of hearts: South holds four spades, all dimmed.
+    () => playCards(southToLead(), '9D AD QD 10D KH'),
+    async (page) => {
+      const hand = page.getByTestId('hand');
+      await expect(hand.locator('[data-trump="true"][data-state="dimmed"]')).toHaveCount(4);
+    },
+  ],
   ['the hand result', () => handScored([103, -14]), async () => {}],
   // The hand holds only "Skip to result". The page's clock is stopped first, or the computer players would play the
   // hand out at once.

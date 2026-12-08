@@ -1,4 +1,4 @@
-import { cardCode, suitOf, type Card, type Trump } from '../engine/index.ts';
+import { cardCode, isTrump, suitOf, type Card, type Trump } from '../engine/index.ts';
 import { FROM_NORTH_MARK, SUIT_SYMBOLS, bowerMark, cardName, fromNorthName, rankLabel } from '../app/words.ts';
 import { cssVars } from './dealTimeline.ts';
 
@@ -56,6 +56,7 @@ export function Hand({ cards, trump, stateOf, selected, fromPartner, dealing, on
             data-card={cardCode(card)}
             data-state={state}
             data-selected={card === selected}
+            data-trump={trump !== null && isTrump(card, trump) ? true : undefined}
             data-dealing={arriving ? true : undefined}
             style={
               arriving

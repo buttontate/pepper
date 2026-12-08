@@ -46,6 +46,26 @@ describe('the hand (6.2)', () => {
     expect(card('JC').querySelector('.bower')).toBeNull();
     expect(card('AH')).toHaveAccessibleName('Ace of hearts');
   });
+  const trumps = () => codes().filter((code) => card(code!).getAttribute('data-trump') === 'true');
+  it('marks every trump in the hand, the left bower included (6.2, the owner 2026-12-08)', () => {
+    renderTable(southToLead());
+    expect(trumps()).toEqual(['JS', 'JC', 'AS', 'KS']);
+    expect(card('AH')).not.toHaveAttribute('data-trump');
+    expect(card('9D')).not.toHaveAttribute('data-trump');
+  });
+  it('marks no card at no trump (6.2)', () => {
+    renderTable(southDecidedToLead());
+    expect(codes()).toHaveLength(6);
+    expect(trumps()).toEqual([]);
+  });
+  it.each([
+    ['clubs', /^Clubs/, ['JC', 'JS']],
+    ['spades', /^Spades/, ['JS', 'JC', 'AS', 'KS']],
+  ])('marks the trumps of the suit picked while naming trump: %s (6.2)', (_name, suit, marked) => {
+    renderTable(southMustDeclare());
+    fireEvent.click(within(screen.getByTestId('centre')).getByRole('button', { name: suit }));
+    expect(trumps().sort()).toEqual([...marked].sort());
+  });
   it('keeps the bower word on a card in the trick (6.2)', () => {
     renderTable(playCards(southToLead(), 'JC'));
     const trick = screen.getByTestId('trick-area');

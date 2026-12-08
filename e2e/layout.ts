@@ -153,7 +153,8 @@ export async function expectCardsWhole(page: Page, label = ''): Promise<void> {
  * Every card in the hand shows its rank above a larger suit set in the middle of the card, and no bower word (6.2, the
  * owner, 2026-12-08): the rank's box ends where the suit's begins (to half a pixel), the suit's type is at least 1.3
  * times the rank's, the suit's centre lies between 35% and 70% of the card's height, the mark of a card from North
- * is below the suit, and the suit's colour is 4.5 to 1 or more on the card's face, dimmed or not.
+ * is below the suit, and the suit's colour is 4.5 to 1 or more on the card's face, dimmed or not. A trump's face is
+ * yellow and any other card's is neutral.
  */
 export async function expectHandFaces(page: Page, label = ''): Promise<void> {
   const problems = await page.evaluate(() => {
@@ -193,6 +194,13 @@ export async function expectHandFaces(page: Page, label = ''): Promise<void> {
       const b = light(getComputedStyle(card).backgroundColor);
       const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       if (contrast < 4.5) out.push(`${name}: the suit has a contrast of ${contrast.toFixed(1)} on its card`);
+      // A trump has a yellow face, any other card a neutral one (6.2, the owner, 2026-12-08).
+      const [fr = 0, fg = 0, fb = 0] = rgb(getComputedStyle(card).backgroundColor);
+      if (card.getAttribute('data-trump') === 'true') {
+        if (fr - fb < 40 || fg - fb < 40) out.push(`${name}: a trump's face is not yellow (${fr}, ${fg}, ${fb})`);
+      } else if (Math.max(fr, fg, fb) - Math.min(fr, fg, fb) > 6) {
+        out.push(`${name}: a card that is not a trump has a tinted face (${fr}, ${fg}, ${fb})`);
+      }
       const centre = ((s.top + s.bottom) / 2 - box.top) / box.height;
       if (centre < 0.35 || centre > 0.7)
         out.push(`${name}: the suit's centre is at ${Math.round(centre * 100)}% of the card`);

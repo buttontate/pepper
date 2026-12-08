@@ -284,6 +284,17 @@
 .card[data-state='dimmed'] .face[data-red='true'] {
   color: #a31515;
 }
+/*
+ * A trump in the hand, the left bower too, has a gold face; greyed when it may not be played (the owner, 2026-12-08). The
+ * dimmed gold keeps its yellow beside #cfcfcf (red 217, blue 143) and is darker. On #ffe9a8: #111 is about 15.7 and #c62828
+ * about 4.7. On #d9c98f: #111 is about 11.4 and #a31515, which the dimmed red rule above sets, about 4.75 (spec 6.7).
+ */
+.hand .card[data-trump='true'] {
+  background: #ffe9a8;
+}
+.hand .card[data-trump='true'][data-state='dimmed'] {
+  background: #d9c98f;
+}
 .card[data-wins='true'] {
   border-width: 3px;
 }
