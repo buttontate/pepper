@@ -1,0 +1,46 @@
+# Pepper: the real-phone check
+
+The automated tests cannot run on a real iPhone, so the owner makes this check by hand:
+
+- once, before the app's address is shared with anyone;
+- again after any change to section 9 of the design: saving to the home screen, offline play, updates, saving a game, the phone details (notch, bounce, double-tap zoom, the back gesture) and privacy;
+- and after each new major version of iOS.
+
+It takes about ten minutes, on one iPhone or iPad and, if one is to hand, one Android phone.
+
+The app: https://buttontate.github.io/pepper/
+
+## The steps
+
+1. Add the app to the home screen by following the app's own instructions. Say if any step does not match what the phone shows.
+2. It opens full screen with the right icon and name.
+3. Once Home shows "Ready to play offline", turn on airplane mode: the app starts from its icon and a hand can be played.
+4. Close it from the app switcher in the middle of a trick and reopen it: the game is where it was left.
+5. Turn the phone on its side and back: the table rearranges, nothing is cut off or scrolls, and the game is where it was.
+6. Nothing sits under the notch or the home indicator; the page does not bounce or zoom on a double tap.
+7. With game speed on Fast, no computer player takes noticeably more than a second.
+8. When the builder says a second release is live: open the app, close it, and open it again. Settings shows the new version number and the game is still there.
+
+Step 8 needs a second release to exist. The builder says when it is live, and which version number to look for.
+
+## Also check
+
+Things found while building the app that no automated test can judge.
+
+1. At normal speed, each computer player's announcement can be read before the next one, and a finished trick stays long enough to see who won it.
+2. With a saved game, open the app, tap a card, then swipe back: Home appears and you are still in the app.
+3. Swiping back while the app is moving between screens does nothing visible, at worst.
+4. On the smallest phone to hand, the smallest text is readable: the "game to" note, the text in the centre panel, and the bower and trump tags on the cards.
+5. Spades and clubs can be told apart at a glance.
+6. A quick double tap on "Carry on" or "Next hand" never lands on a bid button.
+7. iPhone, in Safari: Home shows the note on adding the app to the home screen, Share then Add to Home Screen works, the icon opens the app full screen, and in airplane mode the app opens from the icon and plays.
+8. Android, in Chrome: Home shows an "Add to home screen" button, or after a few seconds a note pointing to the browser's menu; installing works; offline, the app opens from the icon and plays.
+9. After a release: a game left open in the middle of a hand keeps its hand, and the new version arrives at Home or at the next deal without asking anything.
+10. A link to the app opened inside Facebook or Instagram starts the game, with no "too old" message.
+
+## Log
+
+One line for each phone, each time the check is made.
+
+| Date | Phone and system version | App version | Steps that passed | What did not match |
+| ---- | ------------------------ | ----------- | ----------------- | ------------------ |
