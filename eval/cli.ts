@@ -54,11 +54,15 @@ export function sameFigures(a: Report, b: Report): boolean {
 
 /**
  * The exit code of `merge`: 0 only when the merged report passed and, with a report to compare, the figures are the
- * same and that report passed too. With `small`, "passed" means only that there were no faults.
+ * same and that report passed too, having measured gate 8. With `small`, "passed" means only that there were no faults.
  */
 export function mergeCode(merged: Report, compared: Report | null, small: boolean): number {
   const fine = (r: Report): boolean => (small ? noFaults(r) : r.passed);
-  return fine(merged) && (compared === null || (sameFigures(merged, compared) && fine(compared))) ? 0 : 1;
+  // A full comparison also needs a report that measured gate 8 (one from `merge` or `tune` did not).
+  const measured = (r: Report): boolean => small || r.gates.quick !== null;
+  return fine(merged) && (compared === null || (sameFigures(merged, compared) && fine(compared) && measured(compared)))
+    ? 0
+    : 1;
 }
 
 const counts = (from: Partial<Counts>): Counts => Object.fromEntries(KINDS.map((k) => [k, from[k] ?? 0])) as Counts;

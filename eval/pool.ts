@@ -36,6 +36,11 @@ export async function runItems(
           give(worker);
         });
         worker.on('error', reject);
+        worker.on('messageerror', reject);
+        worker.on('exit', (code) => {
+          if (records.length < items.length)
+            reject(new Error(`A worker exited with code ${code} before all ${items.length} records had arrived`));
+        });
         give(worker);
       }
       if (items.length === 0) resolve();

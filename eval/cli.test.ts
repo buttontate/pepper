@@ -40,7 +40,7 @@ const GOOD: Report = {
     records: [],
     expected: NONE,
     quick: QUICK,
-    timing: null,
+    timing: { positions: 400, p95: 120, max: 180, capped: 0, errors: 0, passed: true },
     sourceHash: HASH,
     tuning: TUNING,
     machine: MACHINE,
@@ -107,6 +107,8 @@ describe('the command line that plan 5 runs', () => {
         false,
       ),
     ).toBe(1);
+    expect(mergeCode(GOOD, { ...GOOD, gates: { ...GOOD.gates, quick: null } }, false)).toBe(1); // the committed report never measured gate 8
+    expect(mergeCode(GOOD, { ...GOOD, gates: { ...GOOD.gates, quick: null } }, true)).toBe(0);
     expect(mergeCode({ ...GOOD, passed: false }, { ...GOOD, passed: false }, true)).toBe(0);
     expect(mergeCode({ ...GOOD, faults: { capped: 0, errors: 1, illegal: 0 } }, null, true)).toBe(1);
   });

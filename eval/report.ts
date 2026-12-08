@@ -262,6 +262,8 @@ export function repeatable(report: Report): unknown {
   return { sourceHash, tuning, faults, gates: { ...report.gates, quick: null }, reported };
 }
 
+/** A count with comma thousands separators, whatever the machine's locale. */
+const num = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const pct = (s: Share | number | null): string => {
   const v = typeof s === 'number' || s === null ? s : s.share;
   return v === null ? 'none' : `${(v * 100).toFixed(1)}%`;
@@ -296,19 +298,19 @@ export function toMarkdown(r: Report): string {
     '',
     '| Gate | Bar | Measured | Result |',
     '|---|---|---|---|',
-    `| 1. Legal | no illegal action in ${COUNTS.legal} hands | ${g.legal.illegal} in ${g.legal.hands} hands | ${mark(g.legal.passed)} |`,
+    `| 1. Legal | no illegal action in ${num(COUNTS.legal)} hands | ${g.legal.illegal} in ${g.legal.hands} hands | ${mark(g.legal.passed)} |`,
     `| 2. Fair | same view and same decision when hidden cards are rearranged | ${g.fair.different} differences in ${g.fair.positions} positions | ${mark(g.fair.passed)} |`,
-    `| 3. The search agrees with the engine | all of ${COUNTS.searchPositions} positions | ${g.search.disagreements} disagreements in ${g.search.positions} | ${mark(g.search.passed)} |`,
-    `| 4. Stronger than rule of thumb | at least ${pct(BARS.strength)} of 4,000 games (aim 60%) | ${pct(g.strength)} of ${g.strength.of} | ${mark(g.strength.passed)} |`,
-    `| 5. Far stronger than random | at least ${pct(BARS.random)} of 200 games | ${pct(g.random)} of ${g.random.of} | ${mark(g.random.passed)} |`,
+    `| 3. The search agrees with the engine | all of ${num(COUNTS.searchPositions)} positions | ${g.search.disagreements} disagreements in ${g.search.positions} | ${mark(g.search.passed)} |`,
+    `| 4. Stronger than rule of thumb | at least ${pct(BARS.strength)} of ${num(COUNTS.strength * 2)} games (aim 60%) | ${pct(g.strength)} of ${g.strength.of} | ${mark(g.strength.passed)} |`,
+    `| 5. Far stronger than random | at least ${pct(BARS.random)} of ${num(COUNTS.random)} games | ${pct(g.random)} of ${g.random.of} | ${mark(g.random.passed)} |`,
     `| 6. Calibrated | see the two tables below | | ${mark(c.passed)} |`,
-    `| 7. Not fooled by wild bidding | at most ${pct(BARS.wild)} of the wild bids let go | ${pct(g.wild)} of ${g.wild.of} bids in ${g.wild.games} games | ${mark(g.wild.passed)} |`,
+    `| 7. Not fooled by wild bidding | at most ${pct(BARS.wild)} of the wild bids that may be let go | ${pct(g.wild)} of ${g.wild.of} bids in ${g.wild.games} games | ${mark(g.wild.passed)} |`,
     g.quick === null
       ? '| 8. Quick | 95% within 300 ms, none over 1 s | not measured in this report | |'
       : `| 8. Quick | 95% within 300 ms, none over 1 s | 95% within ${g.quick.p95.toFixed(0)} ms, slowest ${g.quick.max.toFixed(0)} ms, ${g.quick.positions} positions, on the machine above | ${mark(g.quick.passed)} |`,
     `| 9. Right when the answer is forced | every position on the list | ${g.forced.wrong} wrong and ${g.forced.unproved} unproved of ${g.forced.positions} | ${mark(g.forced.passed)} |`,
     '',
-    `Gate 6, bids: the chance of success the bidder estimated against the share that succeeded (made, or let go). They may differ by ${BARS.calibration * 100} points and each group needs ${COUNTS.groupMinimum} bids.`,
+    `Gate 6, bids: the chance of success the bidder estimated against the share that succeeded (made, or let go). They may differ by ${BARS.calibration * 100} points and each group needs ${num(COUNTS.groupMinimum)} bids.`,
     '',
     '| Group | Bids | Estimated | Succeeded | Result |',
     '|---|---|---|---|---|',
@@ -327,7 +329,7 @@ export function toMarkdown(r: Report): string {
     '',
     '## Reported figures (not tuned toward a number)',
     '',
-    'From the 1,000 self-play games of gate 6, without the extra hands, unless the line says otherwise.',
+    `From the ${num(COUNTS.selfPlay)} self-play games of gate 6, without the extra hands, unless the line says otherwise.`,
     '',
     '| Figure | Measured | Expected |',
     '|---|---|---|',
@@ -339,7 +341,7 @@ export function toMarkdown(r: Report): string {
     `| Bids let go, of those that may be let go | ${pct(r.reported.letGo)} of ${r.reported.letGo.of} | |`,
     `| The bidder takes a card | ${pct(r.reported.takesCard)} of ${r.reported.takesCard.of} | see the top of this report |`,
     `| Gate 4 with both teams bidding by the rule of thumb (card play alone) | ${pct(r.reported.sameBidding)} of ${r.reported.sameBidding.of} games | |`,
-    `| A player that always bids one level too high: games won, in 300 games | ${pct(r.reported.oneOver)} of ${r.reported.oneOver.of} | fewer than half |`,
+    `| A player that always bids one level too high: games won, in ${num(COUNTS.oneOver)} games | ${pct(r.reported.oneOver)} of ${r.reported.oneOver.of} | fewer than half |`,
     '',
     '## The numbers that shipped',
     '',

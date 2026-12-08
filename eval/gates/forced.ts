@@ -21,6 +21,7 @@ import { TABLES, cardsOf, maskOf } from '../../src/bots/bits.ts';
 import { knowledgeOf } from '../../src/bots/knowledge.ts';
 import { Solver } from '../../src/bots/solver.ts';
 import { valueTable } from '../../src/bots/utility.ts';
+import { firstLeader } from '../../src/bots/simulation.ts';
 import { simulation } from '../players.ts';
 
 /** One entry of eval/positions/forced.json (spec 7.5 gate 9). */
@@ -136,9 +137,13 @@ export function provenCard(view: SeatView): { best: Card | null; layouts: number
       }
     }
   }
-  const best = cards.findIndex((_, a) =>
-    cards.every((_, b) => a === b || (never[a]![b]! && better[a]![b]! * 5 >= all.length)),
-  );
+  // With no layouts, or a single legal card, every comparison would hold vacuously: that proves nothing.
+  const best =
+    all.length === 0 || cards.length < 2
+      ? -1
+      : cards.findIndex((_, a) =>
+          cards.every((_, b) => a === b || (never[a]![b]! && better[a]![b]! * 5 >= all.length)),
+        );
   return { best: best < 0 ? null : cards[best]!, layouts: all.length };
 }
 
@@ -167,8 +172,7 @@ export function proved(p: ForcedPosition): boolean {
   const side = ((h.bidder as Seat) % 2) as Team;
   const letGo = applyAction(g, { type: 'decide', seat: p.seat, play: false });
   solver.setup(h.hands.map(maskOf), h.trump as Trump, h.sittingOut, side === 0 ? 0b0101 : 0b1010);
-  const leader =
-    h.trump === 4 && h.settings.noTrumpLead === 'left' ? ((((h.bidder as Seat) + 1) % 4) as Seat) : (h.bidder as Seat);
+  const leader = firstLeader(h.bidder as Seat, h.trump as Trump, h.settings.noTrumpLead);
   return (
     best.type === 'decide' &&
     best.play &&
@@ -181,5 +185,5 @@ export function proved(p: ForcedPosition): boolean {
 export function picked(p: ForcedPosition): boolean {
   const g = stateOf(p);
   const d = simulation()(viewFor(g, p.seat), decisionSeed(g, p.seat));
-  return JSON.stringify(d.action) === JSON.stringify(actionOf(g, p.best));
+  return d.note === null && JSON.stringify(d.action) === JSON.stringify(actionOf(g, p.best));
 }
