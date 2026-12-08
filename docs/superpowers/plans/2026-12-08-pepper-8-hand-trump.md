@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Every trump in the human's hand, the left bower included, has a gold face, greyed when it may not be played. Released as 0.2.3.
+**Goal:** Every trump in the human's hand, the left bower included, has a gold face, greyed when it may not be played. "See result" at the end of a game shows the result at once, with no deal (the owner's bug report). Released as 0.2.3.
 
 **Architecture:** `Hand` marks each trump with `data-trump`, using the engine's `isTrump(card, trump)` against the trump the hand is sorted by. `src/ui/table.css` colours a marked card gold, and a darker greyed gold when dimmed. A browser check pins the colours at the seven sizes.
 
@@ -140,7 +140,57 @@
 
   `git commit -m "Give every trump in the hand a gold face"`
 
-### Task 2: Release 0.2.3
+### Task 2: "See result" shows the game's result, with no deal
+
+The owner's report (2026-12-08): after the last hand, a tap on "See result" plays something like a shuffle over an empty table. Only another tap brings up the game-over panel.
+
+**Cause.** "See result" is the result panel's button for the last hand. It calls `nextHand()`, which runs `step(game, { type: 'continue' }, true)`. The engine turns that `continue` into `phase: 'gameOver'` and deals nothing. But `beginDeal()` never asks the phase, so it shows a deal of the same hand number. The deal ends after 1500 ms, or on a tap, and only then does the panel show.
+
+**Files:**
+- Modify: `src/app/controller.ts` (`beginDeal`, about line 214).
+- Test: `src/app/controller.deal.test.ts`, `e2e/deal.spec.ts`.
+
+- [ ] **Step 1: Write the failing unit test.** Put it in `describe('the controller: the deal is shown')`, next to the "Next hand" test.
+
+```ts
+it.each([
+  ['without a safe point to wait for', {}],
+  ['with a safe point to wait for', { atSafePoint: () => Promise.resolve() }],
+] as const)('shows no deal when "See result" ends the game, %s (6.3 step 1, 6.4)', async (_name, extra) => {
+  // South needs 4 to win the game at 27, and makes it.
+  const h = opened(handScored([27, 5]), { hold: true, reducedMotion: false, ...extra });
+  h.controller.nextHand();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(h.view()).toMatchObject({ phase: 'gameOver', winner: 0 });
+  expect(h.snap().showingDeal).toBeNull();
+});
+```
+
+- [ ] **Step 2: Watch it fail.** Run `npx vitest run src/app/controller.deal.test.ts`. Expected: both cases fail with `showingDeal` equal to `{ hand: 1, ms: 1500 }`.
+
+- [ ] **Step 3: Fix.** In `beginDeal()`, return before setting `showing` when `game.hand.phase === 'gameOver'`, and say so in its doc comment: a game that has just ended deals no hand.
+
+- [ ] **Step 4: Write the browser test** in `e2e/deal.spec.ts`. Title: `'"See result" at the end of the game shows the result at once, with no deal (6.3 step 1, 6.4)'`.
+
+  1. `page.clock.install({ time: START })`.
+  2. `openWith(page, handScored([27, 5]), '')`, at Normal pace.
+  3. Tap to carry on, as "a saved game opened at Normal shows no deal" does.
+  4. Wait for `result-panel`, and for the centre to stop settling (no `aria-disabled`).
+  5. `stopClock(page)`.
+  6. Click "See result".
+  7. Expect `game-over` to be visible, `deal-layer` to have count 0, and `[data-dealing]` to have count 0.
+
+  Because the clock is stopped, a deal shown by mistake cannot end by itself before the test looks. Before the fix, run it against a build (`npm run build`, then `npx playwright test e2e/deal.spec.ts --project root`) and watch it fail. Then check it passes with the fix.
+
+- [ ] **Step 5: Run the checks.**
+  - `npm run check && node scripts/check-report.ts && npm run lint:css`;
+  - `npm run build && npx playwright test --project folder --project root --project updates`.
+
+  Expected: all pass.
+
+- [ ] **Step 6: Commit.** `git commit -m "Show the game's result at once after See result, with no deal"`
+
+### Task 3: Release 0.2.3
 
 **Files:** Modify: `package.json`, `package-lock.json`.
 
