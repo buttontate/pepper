@@ -79,6 +79,7 @@ describe('bidding', () => {
     let g = run(start(), pass(0), pass(1), pass(2));
     expect(legalActions(g)).toEqual([bid(3, 3), bid(3, 4), bid(3, 5), bid(3, 6), bid(3, 7)]);
     expect(() => applyAction(g, pass(3))).toThrow(IllegalActionError);
+    expect(() => applyAction(g, pass(3))).toThrow(expect.objectContaining({ name: 'IllegalActionError' }));
     g = run(g, bid(3, 7));
     expect([g.hand.bidder, g.hand.bid, g.hand.forced, g.hand.phase]).toEqual([3, 7, true, 'trump']);
   });

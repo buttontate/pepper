@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
 export default defineConfig([
-  globalIgnores(['dist', '.vitest', 'playwright-report', 'test-results']),
+  globalIgnores(['dist', '.vitest', 'playwright-report', 'test-results', '.superpowers']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -47,6 +47,14 @@ export default defineConfig([
         'setTimeout',
         'setInterval',
         'fetch',
+        'sessionStorage',
+        'indexedDB',
+        'navigator',
+        'globalThis',
+        'self',
+        'XMLHttpRequest',
+        'WebSocket',
+        'requestAnimationFrame',
       ],
       'no-restricted-properties': ['error', { object: 'Math', property: 'random' }],
       // This entry replaces the one above for engine files, so the file-extension pattern is written again.
@@ -59,6 +67,7 @@ export default defineConfig([
               message: 'Write the file extension (.ts or .tsx) in relative imports.',
             },
             { regex: '^[.][.]/', message: 'Nothing under src/engine/ imports from outside it.' },
+            { regex: '^[^.]', message: 'The engine imports only its own files.' },
           ],
         },
       ],

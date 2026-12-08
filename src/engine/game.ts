@@ -1,5 +1,5 @@
-import { isPepper, type Bid } from './bids.ts';
-import { effectiveSuit, type Card, type Trump } from './cards.ts';
+import { BIG_PEPPER, isPepper, type Bid } from './bids.ts';
+import { effectiveSuit, NO_TRUMP, type Card, type Trump } from './cards.ts';
 import { dealHands, nextBelow, rngFromSeed, type RngState } from './rng.ts';
 import { gameWinner, scoreHand } from './scoring.ts';
 import { legalCards, trickWinnerIndex } from './tricks.ts';
@@ -7,7 +7,11 @@ import type { Action, GameState, HandResult, HandState, Opinion, Seat, Settings,
 
 export const DEFAULT_SETTINGS: Settings = { lowestBid: 3, noTrumpLead: 'left' };
 
-export class IllegalActionError extends Error {}
+export class IllegalActionError extends Error {
+  override name = 'IllegalActionError';
+}
+
+const CLUBS = 3;
 
 const left = (seat: Seat): Seat => ((seat + 1) % 4) as Seat;
 const partnerOf = (seat: Seat): Seat => ((seat + 2) % 4) as Seat;
@@ -64,7 +68,15 @@ export function newGame(opts: { seed: string; settings: Settings; human: Seat | 
   };
 }
 
-/** The actions the seat to act may take, in a fixed order. Phases after bidding come in later tasks. */
+/**
+ * The actions the seat to act may take, in a fixed order:
+ * bidding: pass first (when allowed), then bids ascending; trump: 0 to 4 (spades, hearts, diamonds, clubs, no trump);
+ * partner: together, then card; discard, handover and play: cards ascending; opinion: yes, maybe, no;
+ * decision: play, then let go; trickEnd and handEnd: continue alone; gameOver: none.
+ * Key order of each action object: pass `{ type, seat }`; bid `{ type, seat, bid }`; trump `{ type, seat, trump }`;
+ * partner `{ type, seat, mode }`; discard, handover and play `{ type, seat, card }`; opinion `{ type, seat, opinion }`;
+ * decide `{ type, seat, play }`; continue `{ type }`. Callers who compare actions as JSON depend on that key order.
+ */
 export function legalActions(state: GameState): Action[] {
   const h = state.hand;
   const seat = h.toAct;
@@ -75,7 +87,7 @@ export function legalActions(state: GameState): Action[] {
       const forcedDealer = seat === h.dealer && h.bid === null;
       if (!forcedDealer) out.push({ type: 'pass', seat });
       const from = Math.max(h.settings.lowestBid, (h.bid ?? 0) + 1);
-      for (let b = from; b <= 7; b++) out.push({ type: 'bid', seat, bid: b as Bid });
+      for (let b = from; b <= BIG_PEPPER; b++) out.push({ type: 'bid', seat, bid: b as Bid });
       return out;
     }
     case 'trump':
@@ -117,7 +129,7 @@ export function legalActions(state: GameState): Action[] {
   }
 }
 
-/** Scores the hand, adds it to the history and the scores, and moves to handEnd. Task 9 reuses it for hands that were played. */
+/** Scores the hand, adds it to the history and the scores, and moves to handEnd. Used for a finished hand, whether played or let go. */
 function finishHand(state: GameState, h: HandState, letGo: boolean): GameState {
   const bidder = h.bidder as Seat;
   const bid = h.bid as Bid;
@@ -150,7 +162,7 @@ function finishHand(state: GameState, h: HandState, letGo: boolean): GameState {
 /** Starts the first trick. At no trump the leader follows the hand's own setting; otherwise the bidder leads (5.9 rule 2). */
 function startPlay(h: HandState): void {
   const bidder = h.bidder as Seat;
-  const leader = h.trump === 4 && h.settings.noTrumpLead === 'left' ? nextActive(h, bidder) : bidder;
+  const leader = h.trump === NO_TRUMP && h.settings.noTrumpLead === 'left' ? nextActive(h, bidder) : bidder;
   h.phase = 'play';
   h.tricks = [{ leader, cards: [], winner: null }];
   h.toAct = leader;
@@ -159,7 +171,7 @@ function startPlay(h: HandState): void {
 /** Where every declaration ends. Clubs is played at once, with the bidder to lead; any other suit goes to the other team (5.8 rules 3 and 6). */
 function afterDeclaration(state: GameState, h: HandState): void {
   const bidder = h.bidder as Seat;
-  if (h.trump === 3) {
+  if (h.trump === CLUBS) {
     startPlay(h);
     return;
   }
@@ -208,7 +220,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
     case 'trump': {
       h.trump = action.trump;
-      if (h.bid === 7) {
+      if (h.bid === BIG_PEPPER) {
         const p = partnerOf(action.seat);
         h.mode = 'alone';
         h.sittingOut = p;
