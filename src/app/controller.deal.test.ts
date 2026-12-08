@@ -94,6 +94,17 @@ describe('the controller: the deal is shown', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(h.asks).toHaveLength(1);
   });
+  it.each([
+    ['without a safe point to wait for', {}],
+    ['with a safe point to wait for', { atSafePoint: () => Promise.resolve() }],
+  ] as const)('shows no deal when "See result" ends the game, %s (6.3 step 1, 6.4)', async (_name, extra) => {
+    // South needs 4 to win the game at 27, and makes it.
+    const h = opened(handScored([27, 5]), { hold: true, reducedMotion: false, ...extra });
+    h.controller.nextHand();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.view()).toMatchObject({ phase: 'gameOver', winner: 0 });
+    expect(h.snap().showingDeal).toBeNull();
+  });
   it('does not start over when something changes in the middle of a deal (6.3 step 1)', async () => {
     const h = normal();
     h.controller.newGame();

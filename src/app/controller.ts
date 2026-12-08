@@ -209,11 +209,11 @@ export function createController(deps: ControllerDeps): Controller {
 
   /**
    * Starts showing the deal of the hand just dealt, if the player is watching, with no panel open and no tap awaited,
-   * and the deal has a length.
+   * and the deal has a length. A game that has just ended deals no hand.
    */
   function beginDeal(): void {
     showing = null;
-    if (game === null || paused || waitingForTap) return;
+    if (game === null || paused || waitingForTap || game.hand.phase === 'gameOver') return;
     const ms = delays().deal;
     if (ms <= 0 || deps.reducedMotion() || deps.isHidden()) return;
     showing = { hand: viewFor(game, 0).handNumber, ms, endsAt: deps.now() + ms };

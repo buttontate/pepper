@@ -1,6 +1,6 @@
 // The deal of a new hand, shown at the table (6.3 step 1, 6.5): held still with the page's clock, seen in a real browser.
 import { expect, test, type Page } from '@playwright/test';
-import { firstToSpeak } from '../src/app/states.ts';
+import { firstToSpeak, handScored } from '../src/app/states.ts';
 import { liesOn, middleOf, openWith, stopClock, waiting } from './helpers.ts';
 import {
   expectCardsWhole,
@@ -180,6 +180,22 @@ test('a saved game opened at Normal shows no deal (6.5)', async ({ page }) => {
   await expect(page.locator('[data-dealing]')).toHaveCount(0);
   await page.getByTestId('table').click({ position: { x: 5, y: 300 } });
   await expect(page.getByTestId('prompt')).not.toHaveText('Tap to carry on.');
+  await expect(page.getByTestId('deal-layer')).toHaveCount(0);
+  await expect(page.locator('[data-dealing]')).toHaveCount(0);
+});
+
+test('"See result" at the end of the game shows the result at once, with no deal (6.3 step 1, 6.4)', async ({
+  page,
+}) => {
+  await page.clock.install({ time: START });
+  // South needs 4 to win the game at 27, and makes it.
+  await openWith(page, handScored([27, 5]), '');
+  await page.getByTestId('table').click({ position: { x: 5, y: 300 } });
+  await expect(page.getByTestId('result-panel')).toBeVisible();
+  await expect(page.getByTestId('centre')).not.toHaveAttribute('aria-disabled', /.*/);
+  await stopClock(page);
+  await page.getByRole('button', { name: 'See result' }).click();
+  await expect(page.getByTestId('game-over')).toBeVisible();
   await expect(page.getByTestId('deal-layer')).toHaveCount(0);
   await expect(page.locator('[data-dealing]')).toHaveCount(0);
 });
