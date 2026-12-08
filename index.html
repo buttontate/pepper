@@ -59,13 +59,21 @@
           if (line) line.style.display = 'block';
         }
         if (!ok) showTooOld();
-        // The backstop: the app's script could not be read, or failed before its first screen was up.
-        // A file that fails to load (a picture, the stylesheet) does not come this way.
-        window.addEventListener('error', function () {
-          if (!window.__appStarted) showTooOld();
-        });
-        window.addEventListener('unhandledrejection', function () {
-          if (!window.__appStarted) showTooOld();
+        // Main.tsx shows the line itself when its own first screen fails.
+        window.__showTooOld = showTooOld;
+        // The backstop: the app's script could not be read, or an import of it failed. An error from any script
+        // on the page is only noted here: a script of an in-app browser, an extension or a shield may throw
+        // while the app downloads, and a current browser must not be turned away for that. It is decided once the
+        // page has been read, when the module script has run or failed. A file that fails to load (a picture,
+        // the stylesheet) does not come this way.
+        var earlyError = false;
+        function noteError() {
+          if (!window.__appStarted) earlyError = true;
+        }
+        window.addEventListener('error', noteError);
+        window.addEventListener('unhandledrejection', noteError);
+        document.addEventListener('DOMContentLoaded', function () {
+          if (earlyError && !window.__appRan) showTooOld();
         });
       })();
     </script>

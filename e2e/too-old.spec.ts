@@ -84,6 +84,34 @@ test('a script the browser cannot read gives the line, not a blank page (3)', as
   await expectTheLine(page);
 });
 
+test('a foreign script that throws while the app downloads does not turn a current browser away (3)', async ({
+  page,
+}) => {
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/assets/index-*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const gone = page.goto('./');
+  // What an in-app browser, an extension or a shield may do: throw, and leave a promise rejected, from its own script.
+  await page.waitForSelector('#too-old', { state: 'attached' });
+  await page.evaluate(() => {
+    setTimeout(() => {
+      throw new Error('foreign script');
+    }, 0);
+    void Promise.reject(new Error('foreign rejection'));
+  });
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  release();
+  await gone;
+  await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
+  await expect(page.locator('#too-old')).toBeHidden();
+  expect(await state(page)).toMatchObject({ tooOld: false, started: true });
+});
+
 test('a first screen that fails on something the gate does not test gives the line, not a blank page (3)', async ({
   page,
 }) => {
