@@ -522,7 +522,7 @@ Nothing leaves the device. There is no analytics, no account and no network requ
 ## 10. Hosting and deployment
 
 - **Host:** GitHub Pages, deployed by a GitHub Actions workflow on every push to `main`.
-- **Account:** the owner's personal GitHub account, `buttontate`. The repository, the site and every commit in the public history belong to that account. The commit identity is set for this repository alone, before its first commit, so that no other account or email address appears in the history.
+- **Account:** the owner's personal GitHub account, `buttontate`. The repository, the site and every commit in the public history belong to that account. The commit identity is set for this repository alone, before its first commit, so that no other account or email address appears in the history. One exception, agreed by the owner on 2026-12-07: each commit may end with a `Co-Authored-By` line that names the coding tool and its no-reply address, which GitHub shows as a second author.
 - **Address:** `https://buttontate.github.io/<repository>/`. The folder is a single build setting, and the app must work the same from a folder and from the root of a domain.
 - **The address is permanent once shared.** A copy saved to a home screen and its offline files belong to the exact address it was saved from; the saved game belongs to the host name and, on iPhone and iPad, to the home-screen copy. Moving host loses all three for everyone. Renaming the repository breaks every home-screen copy, and on iPhone and iPad loses the game too. GitHub does not redirect a renamed site, so a notice would have to be left at the old address. The host and the repository name are therefore settled before the first release.
 - **Cost:** none. The repository must be public on a free GitHub account, which the owner has agreed to.
@@ -601,7 +601,7 @@ These were the designer's wording or fill-ins, shown to the owner in a full play
 9. The oldest supported devices (section 3).
 10. The owner runs the ten-minute phone check in 11.2 on their own iPhone or iPad, because the builder has no iPhone.
 11. Extras beyond what was asked: the "This hand" panel, the hand-by-hand score sheet, the game speed setting, the stakes written under each choice, and confirmation before a pepper bid, a discard or a hand-over.
-12. The computer partner takes a card when the numbers say it is the better play. The test run of 7.3 found that this is usual on a bid of 5, so the human can expect to sit out roughly one hand in ten. How often it happens is reported (7.5), because each time it does the human sits out a hand.
+12. The computer partner takes a card when the numbers say it is the better play. The planning trial of 7.5 found that it is usual at every level: on about 82% of its bids of 3, 89% of 4, 97% of 5 and nearly every little pepper. Counting big pepper, which is always played alone, the human can expect to sit out roughly one hand in four or five. How often it happens is reported (7.5), because each time it does the human sits out a hand.
 13. The approach, the tools, and the two kinds of computer player (sections 4, 7, 8).
 14. Everything listed as a non-goal in section 2.
 
