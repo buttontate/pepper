@@ -23,7 +23,7 @@ interface Workflow {
   jobs: Record<string, Job>;
 }
 
-const FILES = ['check-and-deploy.yml'];
+const FILES = ['check-and-deploy.yml', 'evaluate.yml', 'old-browsers.yml'];
 /** The only actions a workflow may use, each at the major version listed in Global Constraints. */
 const ACTIONS = [
   'actions/checkout@v7',
@@ -96,5 +96,39 @@ describe('the workflows', () => {
     expect(doing(jobs.deploy)).toEqual(['actions/deploy-pages@v5']);
     expect(jobs.deploy?.permissions).toEqual({ pages: 'write', 'id-token': 'write' });
     for (const name of ['check', 'slow', 'browser', 'build']) expect(jobs[name]?.permissions).toBeUndefined();
+  });
+
+  it('repeats the evaluation in twelve parts and compares it with the committed report (7.5)', () => {
+    const wf = load('evaluate.yml');
+    expect(Object.keys(wf.on).sort()).toEqual(['push', 'workflow_dispatch']);
+    expect(wf.on.push).toEqual({ branches: ['main'], paths: ['src/engine/**', 'src/bots/**', 'eval/**'] });
+    expect(wf.jobs.part?.strategy).toEqual({
+      'fail-fast': false,
+      matrix: { k: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+    });
+    expect(
+      inOrder(wf.jobs.part, [
+        'npm ci',
+        'node eval/cli.ts shard ${{ matrix.k }} 12 --out eval-results',
+        'actions/upload-artifact@v7',
+      ]),
+    ).toBe(true);
+    expect(wf.jobs.compare?.needs).toBe('part');
+    expect(
+      inOrder(wf.jobs.compare, [
+        'npm ci',
+        'actions/download-artifact@v8',
+        'node eval/cli.ts merge eval-results --compare evaluation/report.json',
+      ]),
+    ).toBe(true);
+  });
+
+  it('loads the built app in the old engines, inside the image that still has them, only when asked (11.1 item 9)', () => {
+    const wf = load('old-browsers.yml');
+    expect(Object.keys(wf.on)).toEqual(['workflow_dispatch']);
+    expect(inOrder(wf.jobs.build, ['npm ci', 'npm run build', 'actions/upload-artifact@v7'])).toBe(true);
+    expect(wf.jobs.smoke?.needs).toBe('build');
+    expect(wf.jobs.smoke?.container).toBe('mcr.microsoft.com/playwright:v1.19.2-focal');
+    expect(inOrder(wf.jobs.smoke, ['actions/download-artifact@v8', 'npm ci', 'node smoke.mjs ../dist'])).toBe(true);
   });
 });

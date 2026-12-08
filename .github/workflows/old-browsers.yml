@@ -1,0 +1,50 @@
+# Loads the built app, and plays a card, in Chromium 100 and WebKit 15.4 (spec 11.1 item 9).
+# Those engines exist only in an old release of the test tool, so the check runs inside the
+# container image of that release. Started by hand; the result is recorded in
+# evaluation/old-browsers.md.
+name: Oldest supported browsers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist
+          if-no-files-found: error
+          retention-days: 1
+
+  smoke:
+    name: Chromium 100 and WebKit 15.4
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.19.2-focal
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: dist
+      - run: npm ci
+        working-directory: old-browsers
+      - run: node smoke.mjs ../dist
+        working-directory: old-browsers

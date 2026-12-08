@@ -1,0 +1,73 @@
+# Repeats the full evaluation of the computer players (spec 7.5) on GitHub's machines, in
+# twelve parts, and compares the figures with the report committed in evaluation/.
+# It never commits: the committed report is made on the developer's machine.
+name: Evaluate the computer players
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/engine/**'
+      - 'src/bots/**'
+      - 'eval/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evaluate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  part:
+    name: Part ${{ matrix.k }} of 12
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: node eval/cli.ts shard ${{ matrix.k }} 12 --out eval-results
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part-${{ matrix.k }}
+          path: eval-results/shard-${{ matrix.k }}-of-12.json
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    name: Merge and compare with the committed report
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part-*
+          path: eval-results
+          merge-multiple: true
+      - run: node eval/cli.ts merge eval-results --compare evaluation/report.json
+      - name: Keep the merged report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: evaluation-report
+          path: |
+            eval-results/report.json
+            eval-results/report.md
+          if-no-files-found: warn
+          retention-days: 30
