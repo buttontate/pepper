@@ -55,3 +55,19 @@ export function southBids(
     trump(0, t),
   );
 }
+
+/** Plays each card in turn by whichever seat is to act, applying continue between tricks. After the last card nothing more is applied. */
+export function playCards(state: GameState, codes: string): GameState {
+  const cards = parseCards(codes);
+  let g = state;
+  cards.forEach((card, i) => {
+    g = run(g, { type: 'play', seat: g.hand.toAct as Seat, card });
+    if (g.hand.phase === 'trickEnd' && i < cards.length - 1) g = run(g, CONTINUE);
+  });
+  return g;
+}
+
+/** South and North take tricks 1, 4, 5 and 6; West takes tricks 2 and 3. */
+export const LINE_4_2 = 'JC 10S 9S 9C  9D AD JD 10D  KD QD QC AH  KH 9H 10C JS  AS QS 10H KC  KS QH JH AC';
+/** South and North take all six; North wins the last with the queen of diamonds. */
+export const LINE_6_0 = 'JC 10S 9S 9C  JS QS 9H 10C  AS AD 10H QC  KS KD JH KC  AH KH JD AC  9D QH QD 10D';

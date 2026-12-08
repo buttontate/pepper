@@ -1,8 +1,9 @@
 import { isPepper, type Bid } from './bids.ts';
-import type { Card, Trump } from './cards.ts';
+import { effectiveSuit, type Card, type Trump } from './cards.ts';
 import { dealHands, nextBelow, rngFromSeed } from './rng.ts';
 import { gameWinner, scoreHand } from './scoring.ts';
-import type { Action, GameState, HandResult, HandState, Opinion, Seat, Settings } from './types.ts';
+import { legalCards, trickWinnerIndex } from './tricks.ts';
+import type { Action, GameState, HandResult, HandState, Opinion, Seat, Settings, Trick } from './types.ts';
 
 export const DEFAULT_SETTINGS: Settings = { lowestBid: 3, noTrumpLead: 'left' };
 
@@ -10,6 +11,13 @@ export class IllegalActionError extends Error {}
 
 const left = (seat: Seat): Seat => ((seat + 1) % 4) as Seat;
 const partnerOf = (seat: Seat): Seat => ((seat + 2) % 4) as Seat;
+
+/** The next seat to the left that is taking part. */
+function nextActive(h: HandState, seat: Seat): Seat {
+  let s = left(seat);
+  while (s === h.sittingOut) s = left(s);
+  return s;
+}
 
 export function freshHand(number: number, dealer: Seat, settings: Settings, hands: Card[][]): HandState {
   return {
@@ -94,6 +102,15 @@ export function legalActions(state: GameState): Action[] {
         { type: 'decide', seat, play: true },
         { type: 'decide', seat, play: false },
       ];
+    case 'play': {
+      if (seat === null) return [];
+      const trick = h.tricks[h.tricks.length - 1];
+      const trump = h.trump as Trump;
+      const led = trick && trick.cards.length > 0 ? effectiveSuit(trick.cards[0] as Card, trump) : null;
+      return legalCards(h.hands[seat] as Card[], led, trump).map((card) => ({ type: 'play', seat, card }));
+    }
+    case 'trickEnd':
+      return [{ type: 'continue' }];
     default:
       return [];
   }
@@ -129,12 +146,20 @@ function finishHand(state: GameState, h: HandState, letGo: boolean): GameState {
   return { ...state, scores: scoresAfter, history: [...state.history, result], winner: gameWinner(scoresAfter) };
 }
 
+/** Starts the first trick. At no trump the leader follows the hand's own setting; otherwise the bidder leads (5.9 rule 2). */
+function startPlay(h: HandState): void {
+  const bidder = h.bidder as Seat;
+  const leader = h.trump === 4 && h.settings.noTrumpLead === 'left' ? nextActive(h, bidder) : bidder;
+  h.phase = 'play';
+  h.tricks = [{ leader, cards: [], winner: null }];
+  h.toAct = leader;
+}
+
 /** Where every declaration ends. Clubs is played at once, with the bidder to lead; any other suit goes to the other team (5.8 rules 3 and 6). */
 function afterDeclaration(state: GameState, h: HandState): void {
   const bidder = h.bidder as Seat;
   if (h.trump === 3) {
-    h.phase = 'play';
-    h.toAct = bidder;
+    startPlay(h);
     return;
   }
   const l = left(bidder);
@@ -231,9 +256,33 @@ export function applyAction(state: GameState, action: Action): GameState {
     case 'decide': {
       h.letGo = !action.play;
       if (action.play) {
-        h.phase = 'play';
-        h.toAct = h.bidder;
+        startPlay(h);
       } else return { ...finishHand(state, h, true), turn: state.turn + 1, hand: h };
+      break;
+    }
+    case 'play': {
+      const seat = action.seat;
+      const trick = {
+        ...(h.tricks[h.tricks.length - 1] as Trick),
+        cards: [...(h.tricks[h.tricks.length - 1] as Trick).cards, action.card],
+      };
+      h.tricks = [...h.tricks.slice(0, -1), trick];
+      h.hands[seat] = (h.hands[seat] as Card[]).filter((c) => c !== action.card);
+      if (trick.cards.length === (h.sittingOut === null ? 4 : 3)) {
+        let w = trick.leader;
+        for (let i = trickWinnerIndex(trick.cards, h.trump as Trump); i > 0; i--) w = nextActive(h, w);
+        trick.winner = w;
+        h.tricksWon = [h.tricksWon[0] + (w % 2 === 0 ? 1 : 0), h.tricksWon[1] + (w % 2 === 1 ? 1 : 0)];
+        h.phase = 'trickEnd';
+        h.toAct = null;
+      } else h.toAct = nextActive(h, seat);
+      break;
+    }
+    case 'continue': {
+      const winner = (h.tricks[h.tricks.length - 1] as Trick).winner as Seat;
+      h.tricks = [...h.tricks, { leader: winner, cards: [], winner: null }];
+      h.phase = 'play';
+      h.toAct = winner;
       break;
     }
     default:
