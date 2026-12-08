@@ -157,7 +157,8 @@ describe('a save that cannot be used as it is (9.4)', () => {
     const twoOfOne = clone(second);
     twoOfOne.hand.hands[1]![0] = twoOfOne.hand.hands[2]![0]!;
     const badPhase = { ...clone(second), hand: { ...clone(second.hand), phase: 'dancing' } };
-    for (const bad of [lostCard, twoOfOne, badPhase]) {
+    const badRules = { ...clone(second), hand: { ...clone(second.hand), settings: { lowestBid: 2 } } };
+    for (const bad of [lostCard, twoOfOne, badPhase, badRules]) {
       const loaded = loadGame(holding({ v: 1, game: { ...bad, settings: other } }), fresh);
       expect(loaded).toMatchObject({ kind: 'redealt', notice: NOTICE_REDEALT });
       const g = gameOf(loaded);

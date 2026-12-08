@@ -124,6 +124,7 @@ function isTrick(x: unknown): boolean {
 
 function isHand(h: Obj): boolean {
   return (
+    isSettings(h.settings) &&
     isOneOf(h.phase, PHASES) &&
     orNull(h.toAct, isSeat) &&
     Array.isArray(h.hands) &&
