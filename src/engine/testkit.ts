@@ -67,6 +67,7 @@ export function playCards(state: GameState, codes: string): GameState {
   return g;
 }
 
+// Both lines are Deal A with spades as trump, South the bidder with partner along, South leading.
 /** South and North take tricks 1, 4, 5 and 6; West takes tricks 2 and 3. */
 export const LINE_4_2 = 'JC 10S 9S 9C  9D AD JD 10D  KD QD QC AH  KH 9H 10C JS  AS QS 10H KC  KS QH JH AC';
 /** South and North take all six; North wins the last with the queen of diamonds. */

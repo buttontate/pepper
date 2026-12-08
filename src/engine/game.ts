@@ -1,6 +1,6 @@
 import { isPepper, type Bid } from './bids.ts';
 import { effectiveSuit, type Card, type Trump } from './cards.ts';
-import { dealHands, nextBelow, rngFromSeed } from './rng.ts';
+import { dealHands, nextBelow, rngFromSeed, type RngState } from './rng.ts';
 import { gameWinner, scoreHand } from './scoring.ts';
 import { legalCards, trickWinnerIndex } from './tricks.ts';
 import type { Action, GameState, HandResult, HandState, Opinion, Seat, Settings, Trick } from './types.ts';
@@ -110,6 +110,7 @@ export function legalActions(state: GameState): Action[] {
       return legalCards(h.hands[seat] as Card[], led, trump).map((card) => ({ type: 'play', seat, card }));
     }
     case 'trickEnd':
+    case 'handEnd':
       return [{ type: 'continue' }];
     default:
       return [];
@@ -279,7 +280,27 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     }
     case 'continue': {
+      if (h.phase === 'handEnd') {
+        if (state.winner !== null) {
+          h.phase = 'gameOver';
+          return { ...state, turn: state.turn + 1, hand: h };
+        }
+        // Deal from a copy: the rng of the state given must not move.
+        const rng = [...state.rng] as RngState;
+        const hands = dealHands(rng);
+        return {
+          ...state,
+          rng,
+          turn: state.turn + 1,
+          hand: freshHand(h.number + 1, left(h.dealer), state.settings, hands),
+        };
+      }
       const winner = (h.tricks[h.tricks.length - 1] as Trick).winner as Seat;
+      const bidder = h.bidder as Seat;
+      // Six tricks end the hand; a pepper also ends it as soon as the other team wins a trick (5.9 rule 8).
+      if (h.tricks.length === 6 || (isPepper(h.bid as Bid) && winner % 2 !== bidder % 2)) {
+        return { ...finishHand(state, h, false), turn: state.turn + 1, hand: h };
+      }
       h.tricks = [...h.tricks, { leader: winner, cards: [], winner: null }];
       h.phase = 'play';
       h.toAct = winner;
@@ -289,4 +310,9 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
   }
   return { ...state, turn: state.turn + 1, hand: h };
+}
+
+/** Sets the rules for the hands still to be dealt; the hand in progress keeps its own copy. Not a move, so `turn` stays. */
+export function setSettings(state: GameState, settings: Settings): GameState {
+  return { ...state, settings: { ...settings } };
 }
