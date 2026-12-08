@@ -8,7 +8,7 @@ const FOLDER = 'http://localhost:4317/pepper/';
 const ROOT = 'http://localhost:4318/';
 
 /** Spec files that have a project of their own, and so are kept out of `folder` and `root`. */
-const OWN_PROJECT = [/install\.spec\.ts/];
+const OWN_PROJECT = [/install\.spec\.ts/, /updates\.spec\.ts/];
 
 export default defineConfig({
   testDir: './e2e',
@@ -28,6 +28,15 @@ export default defineConfig({
     // Chromium's own check of the manifest needs the full browser, not the headless shell. Each test starts and
     // stops a whole browser, which can take half a minute on a busy machine: hence the longer limit.
     { name: 'install', testMatch: /install\.spec\.ts/, timeout: 120_000, use: { channel: 'chromium' } },
+    // Two builds of the app and a server of the tests' own. One test at a time: they share its port.
+    // The longer limit is for the test that starts and stops a whole browser twice.
+    {
+      name: 'updates',
+      testMatch: /updates\.spec\.ts/,
+      timeout: 120_000,
+      fullyParallel: false,
+      use: { baseURL: 'http://localhost:4319/pepper/' },
+    },
   ],
   webServer: [
     { command: 'npm run preview:folder', url: FOLDER, reuseExistingServer: false },
