@@ -111,3 +111,43 @@ export interface GameState {
   history: HandResult[];
   winner: Team | null;
 }
+
+/** Everything one seat is allowed to know (spec 7.2). Computer players and the screen receive this, never a GameState. */
+export interface SeatView {
+  seat: Seat;
+  human: Seat | null;
+  /** The rules this hand is played under. */
+  settings: Settings;
+  scores: [number, number];
+  winner: Team | null;
+  history: HandResult[];
+  handNumber: number;
+  dealer: Seat;
+  phase: Phase;
+  toAct: Seat | null;
+  /** This seat's own cards, ascending. */
+  hand: Card[];
+  /** How many cards each seat holds. */
+  cardCounts: number[];
+  /** By seat. null until that seat has called. */
+  calls: (Call | null)[];
+  bid: Bid | null;
+  bidder: Seat | null;
+  forced: boolean;
+  trump: Trump | null;
+  mode: Mode | null;
+  sittingOut: Seat | null;
+  /** The bidder's own discard. null for every other seat. */
+  myDiscard: Card | null;
+  /** The card passed to the bidder. Known to the bidder and to the partner who passed it; null for the other team. */
+  handedOver: Card | null;
+  opinionBy: Seat | null;
+  opinion: Opinion | null;
+  decisionBy: Seat | null;
+  letGo: boolean | null;
+  tricks: Trick[];
+  tricksWon: [number, number];
+  result: HandResult | null;
+  /** This seat's legal actions now. Empty when it is not this seat's turn; 'continue' is never listed. */
+  legal: Action[];
+}
