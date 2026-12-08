@@ -100,6 +100,78 @@ export function bidWinsGame(scores: [number, number], bidder: Seat, bid: Bid): b
   return gameWinner(after) === bidder % 2;
 }
 
+/** The seats that played the first `count` cards of a trick, in order, starting with the leader. */
+export function seatsOfTrick(leader: Seat, count: number, sittingOut: Seat | null): Seat[] {
+  const out: Seat[] = [];
+  for (let s = leader; out.length < count; s = ((s + 1) % 4) as Seat) if (s !== sittingOut) out.push(s);
+  return out;
+}
+
+function shownOutOfTrump(view: SeatView, seat: Seat): boolean {
+  const trump = view.trump as Trump;
+  const t = TABLES[trump]!;
+  return view.tricks.some((trick) => {
+    if (trick.cards.length === 0 || t.eff[trick.cards[0]!] !== trump) return false;
+    const i = seatsOfTrick(trick.leader, trick.cards.length, view.sittingOut).indexOf(seat);
+    return i > 0 && t.eff[trick.cards[i]!] !== trump;
+  });
+}
+
+function otherTeamMayHoldTrump(view: SeatView): boolean {
+  const t = TABLES[view.trump as Trump]!;
+  let accounted = maskOf(view.hand) | maskOf(view.tricks.flatMap((trick) => trick.cards));
+  if (view.myDiscard !== null) accounted |= 1 << view.myDiscard;
+  if ((t.trumps & ~accounted) === 0) return false;
+  const l = ((view.seat + 1) % 4) as Seat;
+  const r = ((view.seat + 3) % 4) as Seat;
+  return !(shownOutOfTrump(view, l) && shownOutOfTrump(view, r));
+}
+
+/** Spec 7.3 "Playing a card", choosing among `options`. Suit lengths are those of the whole hand. */
+function ruleCard(view: SeatView, options: Card[]): Card {
+  const trump = view.trump as Trump;
+  const t = TABLES[trump]!;
+  const isTrump = (c: Card): boolean => ((t.trumps >>> c) & 1) === 1;
+  const trick = view.tricks[view.tricks.length - 1]!;
+  const trumps = options.filter(isTrump);
+  const outside = options.filter((c) => !isTrump(c));
+  if (trick.cards.length === 0) {
+    const biddingSide = view.seat % 2 === (view.bidder as Seat) % 2;
+    if (trump !== 4 && biddingSide) {
+      if (trumps.length > 0 && otherTeamMayHoldTrump(view)) return highest(trumps, trump);
+      return highest(outside.length > 0 ? outside : trumps, trump);
+    }
+    const aces = outside.filter((c) => c % 6 === ACE);
+    if (aces.length > 0) return Math.min(...aces);
+    if (outside.length === 0) return lowest(trumps, trump);
+    const hand = maskOf(view.hand) & ~t.trumps;
+    let suit = -1;
+    let longest = -1;
+    for (let s = 0; s < 4; s++) {
+      const length = popcount(hand & t.suit[s]!);
+      if (length > longest && outside.some((c) => t.eff[c] === s)) {
+        longest = length;
+        suit = s;
+      }
+    }
+    return lowest(
+      outside.filter((c) => t.eff[c] === suit),
+      trump,
+    );
+  }
+  const seats = seatsOfTrick(trick.leader, trick.cards.length, view.sittingOut);
+  const led = t.eff[trick.cards[0]!]!;
+  let best = 0;
+  const beats = (c: Card, b: Card): boolean =>
+    isTrump(c) ? !isTrump(b) || t.str[c]! > t.str[b]! : !isTrump(b) && t.eff[c] === led && t.str[c]! > t.str[b]!;
+  trick.cards.forEach((c, i) => {
+    if (i > 0 && beats(c, trick.cards[best]!)) best = i;
+  });
+  if (seats[best] === (view.seat + 2) % 4) return lowest(options, trump);
+  const winners = options.filter((c) => beats(c, trick.cards[best]!));
+  return lowest(winners.length > 0 ? winners : options, trump);
+}
+
 /** Version 1's choice among `candidates`, which must be a non-empty part of view.legal (spec 7.4 "Ties"). */
 export function ruleOfThumbAmong(view: SeatView, candidates: Action[]): Action {
   const first = candidates[0];
@@ -150,8 +222,12 @@ export function ruleOfThumbAmong(view: SeatView, candidates: Action[]): Action {
         !bidWinsGame(view.scores, view.bidder as Seat, view.bid as Bid) && ruleLetsGo(own, view.opinion as Opinion);
       return pick((a) => a.type === 'decide' && a.play === !letGo);
     }
-    default:
-      // Card play arrives in Task 3.
+    case 'play': {
+      const cards = candidates.map((a) => (a.type === 'play' ? a.card : -1)).filter((c) => c >= 0);
+      const card = ruleCard(view, cards);
+      return pick((a) => a.type === 'play' && a.card === card);
+    }
+    case 'continue':
       return first;
   }
 }
