@@ -1,0 +1,70 @@
+{
+  "v": 1,
+  "game": {
+    "seed": "000102030405060708090a0b0c0d0e0f",
+    "rng": [1021070034, 1817391051, 3011416784, 1534291058],
+    "human": 0,
+    "settings": {
+      "lowestBid": 3,
+      "noTrumpLead": "left"
+    },
+    "scores": [4, 2],
+    "turn": 54,
+    "hand": {
+      "number": 2,
+      "dealer": 0,
+      "settings": {
+        "lowestBid": 3,
+        "noTrumpLead": "left"
+      },
+      "phase": "play",
+      "toAct": 0,
+      "hands": [[4, 8, 11, 13, 14], [6, 10, 15, 18, 22], [], [12, 16, 21, 23]],
+      "calls": [3, "pass", "pass", "pass"],
+      "bid": 3,
+      "bidder": 0,
+      "forced": true,
+      "trump": 0,
+      "mode": "card",
+      "discard": 2,
+      "handedOver": 0,
+      "setAside": [1, 7, 17, 19, 20],
+      "sittingOut": 2,
+      "opinionBy": 1,
+      "opinion": "yes",
+      "decisionBy": 3,
+      "letGo": false,
+      "tricks": [
+        {
+          "leader": 0,
+          "cards": [0, 3, 5],
+          "winner": 3
+        },
+        {
+          "leader": 3,
+          "cards": [9],
+          "winner": null
+        }
+      ],
+      "tricksWon": [0, 1],
+      "result": null
+    },
+    "history": [
+      {
+        "number": 1,
+        "dealer": 3,
+        "bidder": 0,
+        "bid": 4,
+        "forced": false,
+        "trump": 0,
+        "mode": "together",
+        "letGo": false,
+        "tricks": [4, 2],
+        "stoppedEarly": false,
+        "points": [4, 2],
+        "scoresAfter": [4, 2]
+      }
+    ],
+    "winner": null
+  }
+}
