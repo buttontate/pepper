@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1120">
+<title>Pepper: the Midnight look</title>
+<!-- A static mockup. Open with #home, #bid, #declare, #decide, #trick, #result, #gameover or #sheet. -->
+<style>
+/* Structure: a faithful copy of src/ui/table.css and shell.css layout rules, so that the mockups fit as the app does. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  height: 100%;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.4;
+}
+#root {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.app {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  height: 100%;
+  max-height: 900px;
+}
+.app[hidden] {
+  display: none;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.table {
+  --tw: 44px;
+  position: relative;
+  display: grid;
+  height: 100%;
+  overflow: hidden;
+  grid-template-areas: 'strip strip strip' 'north north north' 'west centre east' 'side side side';
+  grid-template-rows: 44px auto minmax(0, 1fr) auto;
+  grid-template-columns: 52px minmax(0, 1fr) 52px;
+}
+/* Proposed: on a tall phone the trick's cards grow from 44 to 56 wide; the centre has room to spare. */
+@media (min-height: 700px) {
+  .table {
+    --tw: 56px;
+  }
+}
+.strip {
+  grid-area: strip;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px;
+}
+.strip button {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.game-to {
+  font-size: 0.85rem;
+  text-align: center;
+}
+.area-north {
+  grid-area: north;
+}
+.area-west {
+  grid-area: west;
+}
+.area-east {
+  grid-area: east;
+}
+.area-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.area-north,
+.area-west,
+.area-east,
+.area-side,
+.centre,
+.strip {
+  position: relative;
+  z-index: 1;
+}
+.seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px;
+  font-size: 0.75rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+/* Proposed: North and your own seat are wide, so their glow and badges need not be clipped. */
+.area-north .seat,
+.area-side .seat {
+  overflow: visible;
+}
+.seat-name {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+.seat[data-turn='true'] .seat-name::before {
+  content: '\25B8\FE0E ';
+}
+.backs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 2px;
+}
+.back {
+  box-sizing: content-box;
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+}
+.centre {
+  grid-area: centre;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+.trick {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template: repeat(4, minmax(0, 1fr)) / repeat(3, 1fr);
+  place-items: center;
+  min-height: calc(2 * var(--tw) * 7 / 5 + 4px);
+  max-height: calc(3 * var(--tw) * 7 / 5 + 8px);
+}
+.spot-north {
+  grid-area: 1 / 2 / 3;
+  align-self: start;
+}
+.spot-west {
+  grid-area: 2 / 1 / 4;
+}
+.spot-east {
+  grid-area: 2 / 3 / 4;
+}
+.spot-south {
+  grid-area: 3 / 2 / 5;
+  align-self: end;
+}
+.trump-line {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.trump-line:empty {
+  display: none;
+}
+.prompt {
+  margin: 0;
+  min-height: 2.8em;
+  padding: 0 8px 4px;
+  text-align: center;
+}
+.hand {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(44px, 64px));
+  gap: 4px;
+  align-items: start;
+  justify-content: center;
+  min-height: calc(44px * 7 / 5);
+  margin-top: 8px;
+}
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+  aspect-ratio: 5 / 7;
+  padding: 2px 0;
+  border: 1px solid #333;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  line-height: 1.1;
+}
+.card.small {
+  width: var(--tw);
+  min-width: 0;
+  font-size: calc(var(--tw) / 44 * 0.9rem);
+}
+.face {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.face[data-red='true'] {
+  color: #c62828;
+}
+.rank {
+  font-weight: 700;
+}
+.tag {
+  margin-top: auto;
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.hand .card .face {
+  flex: 1;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.hand .card .rank {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.hand .card .suit {
+  margin: auto 0;
+  font-size: 2.2rem;
+  line-height: 1;
+}
+.card[data-state='playable'] {
+  border-width: 3px;
+  transform: translateY(-8px);
+}
+.card[data-state='dimmed'] {
+  background: #cfcfcf;
+}
+.card[data-state='dimmed'] .face[data-red='true'] {
+  color: #a31515;
+}
+.hand .card[data-trump='true'] {
+  background: #ffe9a8;
+}
+.hand .card[data-trump='true'][data-state='dimmed'] {
+  background: #d9c98f;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  min-width: 0;
+}
+.panel-text {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.choice .note {
+  font-size: 0.75rem;
+}
+.call-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+/* A pepper button is never narrower than its words: on a 320 phone the two go one above the other, as they do today. */
+.choice[data-call='little'],
+.choice[data-call='big'] {
+  min-width: fit-content;
+}
+.chili {
+  display: inline-flex;
+}
+.chili svg {
+  width: 15px;
+  height: 15px;
+}
+.dealer-button {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition: transform 120ms ease-out;
+  }
+}
+/* A phone on its side. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app {
+    max-width: none;
+  }
+  .table {
+    grid-template-areas: 'strip strip strip strip' 'north north north side' 'west centre east side';
+    grid-template-rows: 44px auto minmax(0, 1fr);
+    grid-template-columns: 52px minmax(0, 1fr) 52px 300px;
+  }
+}
+@media (max-width: 360px) {
+  .strip {
+    gap: 4px;
+    padding: 0 4px;
+  }
+  .strip button {
+    padding: 0 6px;
+  }
+  .game-to {
+    font-size: 0.75rem;
+  }
+}
+@media (orientation: portrait) and (max-height: 500px) {
+  .area-north .seat,
+  .area-side .seat {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .area-north .backs,
+  .area-side .backs {
+    margin-top: 0;
+  }
+  .hand {
+    grid-template-columns: repeat(6, 44px);
+    margin-top: 4px;
+  }
+  .prompt {
+    min-height: 2.6em;
+    font-size: 0.9rem;
+  }
+  .panel,
+  .panel-row {
+    gap: 4px;
+  }
+  .panel-text {
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+  .choice {
+    padding: 2px 8px;
+    line-height: 1.2;
+  }
+}
+@media (max-width: 360px), (max-height: 500px) {
+  .hand .card .rank {
+    font-size: 1.05rem;
+  }
+  .hand .card .suit {
+    font-size: 1.5rem;
+  }
+}
+/* Structure from src/ui/shell.css (Home, buttons, sheets) and the speech bubble from src/ui/table.css. */
+.btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.home {
+  height: 100%;
+  padding: 24px 24px 32px;
+  overflow-y: auto;
+}
+.home h1 {
+  margin: 24px 0;
+  text-align: center;
+  font-size: 2.6rem;
+}
+.home-note {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+}
+.sheet-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.sheet-table th,
+.sheet-table td {
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+.speech {
+  position: relative;
+  max-width: 100%;
+  margin: 4px 0 8px;
+  padding: 4px 12px;
+  border-radius: 14px;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.speech::after {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  border: 7px solid transparent;
+  border-bottom: 0;
+  content: '';
+  transform: translateX(-50%);
+}
+.area-west .speech,
+.area-east .speech {
+  padding: 2px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+.area-west .speech q,
+.area-east .speech q {
+  quotes: none;
+}
+
+/* Midnight: a modern dark table. Flat navy, no green, and bright colour only where it means something. */
+:root {
+  --room: #0b1120;
+  --tile: #151e33;
+  --table: #121a2e;
+  --raised: #1e293b;
+  --line: #27344f;
+  --line-strong: #64748b;
+  --text: #f1f5f9;
+  --muted: #a8b5c9;
+  --us: #22d3ee;
+  --them: #f472b6;
+  --us-glow: rgba(34, 211, 238, 0.45);
+  --them-glow: rgba(244, 114, 182, 0.45);
+  --paper: #f8fafc;
+  --ink: #0b1120;
+  --pass: #334155;
+  --number: #4f46e5;
+  --number-deep: #3730a3;
+  --little: #f97316;
+  --little-ink: #1c1917;
+  --big: #dc2626;
+  --back: #1f2a44;
+  --focus: #facc15;
+  --note-on-paper: #475569;
+  --card-ink: #111111;
+  --card-red: #c62828;
+}
+body {
+  background: var(--room);
+  color: var(--text);
+}
+
+/* ---- Buttons: primary (paper), secondary (raised), ghost (Back). ---- */
+.btn,
+.choice {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--text);
+}
+.btn.primary,
+.choice.primary {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+}
+.choice.ghost {
+  border-color: var(--line-strong);
+  background: transparent;
+}
+.btn[aria-pressed='true'] {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ---- Home ---- */
+.home h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 40px 0 8px;
+  font-size: 2.8rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.home h1 .chili svg {
+  width: 40px;
+  height: 40px;
+  color: var(--big);
+}
+.home .suits {
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-size: 1.1rem;
+  letter-spacing: 0.6em;
+  text-align: center;
+}
+.home .suits .red {
+  color: #fca5a5;
+}
+.home .stack .btn {
+  min-height: 52px;
+}
+.home-note {
+  color: var(--muted);
+}
+
+/* ---- Score strip ---- */
+.strip {
+  border-bottom: 1px solid var(--line);
+}
+.strip button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--tile);
+  color: var(--text);
+}
+.score-us {
+  color: var(--us);
+}
+.score-them {
+  color: var(--them);
+}
+.score-dot {
+  color: var(--muted);
+}
+.menu-icon {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-right: 8px;
+  vertical-align: middle;
+  background: currentColor;
+  box-shadow:
+    0 -5px 0 currentColor,
+    0 5px 0 currentColor;
+}
+.game-to {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* ---- Seats: a tile each, topped with the team colour. ---- */
+.seat-0,
+.seat-2 {
+  --team: var(--us);
+  --team-glow: var(--us-glow);
+}
+.seat-1,
+.seat-3 {
+  --team: var(--them);
+  --team-glow: var(--them-glow);
+}
+.seat {
+  margin: 4px 0;
+  padding: 3px 1px 5px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--team);
+  border-radius: 10px;
+  background: var(--tile);
+  font-size: 0.8rem;
+}
+.area-north {
+  display: flex;
+  justify-content: center;
+}
+.area-north .seat {
+  min-width: 150px;
+  padding: 3px 8px 5px;
+}
+.area-west .seat,
+.area-east .seat {
+  margin: 4px 1px;
+}
+.seat-name {
+  color: var(--team);
+}
+.area-west .seat-name,
+.area-east .seat-name {
+  padding: 0 2px;
+}
+.seat[data-turn='true'] {
+  box-shadow:
+    0 0 0 2px var(--team),
+    0 0 18px var(--team-glow);
+}
+.seat[data-turn='true'] .seat-name {
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--team);
+  color: var(--ink);
+}
+.area-west .seat[data-turn='true'] .seat-name,
+.area-east .seat[data-turn='true'] .seat-name {
+  padding: 0 4px;
+}
+.seat-note {
+  color: var(--muted);
+}
+.seat-note[data-note='passed'] {
+  font-style: italic;
+}
+.seat-note[data-note='bid'] {
+  margin-top: 3px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* In the 52px side columns a pepper bid wraps: a rounder box, no capitals. */
+.area-west .seat-note[data-note='bid'],
+.area-east .seat-note[data-note='bid'] {
+  padding: 1px 1px;
+  border-radius: 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: normal;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.seat-note[data-note='dealer'] {
+  margin: 3px 0 1px;
+}
+.dealer-button {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow:
+    0 0 0 2px var(--tile),
+    0 0 0 3px var(--paper);
+}
+.back {
+  border: 1px solid var(--team);
+  background: var(--back);
+}
+.area-side .seat {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-self: center;
+  justify-content: center;
+  gap: 4px 8px;
+  padding: 4px 8px 5px;
+}
+.area-side .seat-note[data-note='bid'],
+.area-side .seat-note[data-note='dealer'] {
+  margin: 0;
+}
+/* The speech bubble: paper, its tail toward the table. */
+.speech {
+  background: var(--paper);
+  color: var(--ink);
+}
+.speech::after {
+  border-top-color: var(--paper);
+}
+
+/* ---- The table under the panel or the trick ---- */
+.centre::before {
+  position: absolute;
+  inset: 6px 2px;
+  z-index: -1;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--table);
+  content: '';
+}
+.trick {
+  padding: 8px 0;
+}
+.card[data-state='playable'],
+.card[data-selected='true'] {
+  box-shadow: 0 0 0 3px var(--us);
+}
+
+/* ---- Panels ---- */
+.panel {
+  padding: 0 6px;
+}
+.panel-text {
+  margin-bottom: 4px;
+  color: var(--text);
+}
+/* The story panel: the newest line full white, the two before it quieter. */
+.story .line:not(:last-child) {
+  color: var(--muted);
+}
+/* The result and the story: one sentence to a line. */
+.story .line,
+.result .line {
+  display: block;
+}
+.high-bid {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 0;
+}
+.hb-who {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hb-num {
+  color: var(--hb-team, var(--us));
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.high-bid[data-team='them'] {
+  --hb-team: var(--them);
+}
+/* A pepper to beat: its words, smaller, after its chillies. */
+.high-bid[data-pepper] .hb-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1.5rem;
+}
+.high-bid[data-pepper] .chili svg {
+  width: 20px;
+  height: 20px;
+}
+.panel-row {
+  gap: 8px;
+}
+.choice {
+  font-weight: 700;
+}
+.choice[data-call] {
+  border: 0;
+  color: #fff;
+}
+.choice[data-call='pass'] {
+  min-width: 76px;
+  min-height: 56px;
+  background: var(--pass);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text);
+  font-size: 1.05rem;
+}
+.choice[data-call='number'] {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  background: var(--number);
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.choice[data-bid='5'] {
+  background: var(--number-deep);
+}
+.choice[data-call='little'],
+.choice[data-call='big'] {
+  flex: 1 1 0;
+  max-width: 150px;
+  min-height: 58px;
+  padding: 6px 6px;
+}
+.choice[data-call='little'] {
+  background: var(--little);
+  color: var(--little-ink);
+}
+.choice[data-call='big'] {
+  background: var(--big);
+}
+.choice .note {
+  font-weight: 500;
+}
+/* The pepper confirmation keeps its pepper's colour and chillies. */
+.choice.primary[data-call] {
+  flex: 0 1 auto;
+  max-width: none;
+  min-height: 48px;
+  padding: 6px 16px;
+}
+/* Trump keys: little cards in a 2x2 grid, No trump below: the suit large in its card colour beside its name. */
+.choice[data-trump] {
+  flex: 0 1 calc(50% - 4px);
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 8px;
+  min-height: 56px;
+  padding: 4px 8px 6px;
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--card-ink);
+  font-size: 0.95rem;
+}
+.trump-suit {
+  order: -1;
+  font-size: 1.8rem;
+  font-weight: 400;
+  line-height: 1;
+}
+.trump-suit[data-red='true'] {
+  color: var(--card-red);
+}
+.choice[data-trump] .note {
+  flex-basis: 100%;
+  color: var(--note-on-paper);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+/* Play it or let them have it: the commitment in the numbers' indigo, letting go in Pass grey. */
+.choice[data-decide] {
+  padding: 8px 12px;
+  border: 0;
+  text-align: center;
+}
+.choice[data-decide='play'] {
+  background: var(--number);
+  color: #fff;
+}
+.choice[data-decide='let-go'] {
+  background: var(--pass);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.choice[data-decide] .note {
+  font-weight: 500;
+}
+.choice[data-decide] .label {
+  font-size: 1.05rem;
+}
+/* Result and game over: the totals as a scoreboard. */
+.totals {
+  margin: 6px 0 4px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.game-over-line {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.game-over-line[data-winner='us'] {
+  color: var(--us);
+}
+.game-over-line[data-winner='them'] {
+  color: var(--them);
+}
+
+/* ---- Trump and tricks ---- */
+.trump-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.85rem;
+}
+.trump-head {
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 800;
+}
+.tl-dot {
+  display: none;
+}
+.tl-tricks {
+  color: var(--muted);
+}
+.tl-us {
+  color: var(--us);
+  font-weight: 700;
+}
+.tl-them {
+  color: var(--them);
+  font-weight: 700;
+}
+.tracker {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+.tracker .slot {
+  width: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.tracker .slot[data-won='us'] {
+  background: var(--us);
+}
+.tracker .slot[data-won='them'] {
+  background: var(--them);
+}
+.tr-label {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.prompt {
+  color: var(--text);
+}
+
+/* ---- Sheets ---- */
+.sheet {
+  background: var(--room);
+}
+.sheet-head {
+  border-bottom: 1px solid var(--line);
+  background: var(--tile);
+}
+.sheet-head h2 {
+  font-weight: 800;
+}
+.sheet-head .btn {
+  font-size: 1rem;
+}
+.sheet-body h3 {
+  margin: 20px 0 6px;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.sheet-score {
+  margin: 0 0 14px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-table th,
+.sheet-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-table thead th {
+  border-bottom: 2px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* The score sheet's five columns (the scoring table in How to play has three, so these never touch it). */
+.sheet-table td:nth-child(3) {
+  color: var(--muted);
+}
+.sheet-table td:nth-child(n + 4) {
+  white-space: nowrap;
+}
+.sheet-table thead th:nth-child(4) {
+  color: var(--us);
+}
+.sheet-table thead th:nth-child(5) {
+  color: var(--them);
+}
+
+/* ---- Short screens (600px high or less: a 375x550 phone, a 450-high phone, a phone on its side). ---- */
+@media (max-height: 600px) {
+  .seat {
+    margin: 2px 0;
+  }
+  .area-west .seat,
+  .area-east .seat {
+    margin: 2px 1px;
+  }
+  .panel {
+    padding: 0 2px;
+  }
+  .panel-row {
+    gap: 4px;
+  }
+  .hb-num {
+    font-size: 1.9rem;
+  }
+  .choice[data-call='number'] {
+    width: 44px;
+    height: 44px;
+    font-size: 1.25rem;
+  }
+  .choice[data-call='pass'] {
+    min-width: 60px;
+    min-height: 44px;
+  }
+  .choice[data-call='little'],
+  .choice[data-call='big'] {
+    min-height: 44px;
+    padding: 2px 4px;
+    font-size: 0.9rem;
+  }
+  .choice[data-call] .note {
+    font-size: 0.7rem;
+  }
+  .choice[data-trump] {
+    min-height: 44px;
+    padding: 2px 6px 3px;
+  }
+  .trump-suit {
+    font-size: 1.35rem;
+  }
+  .choice[data-decide] {
+    padding: 4px 10px;
+  }
+  .totals {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .game-over-line {
+    font-size: 1rem;
+  }
+  .centre::before {
+    inset: 2px;
+  }
+}
+/* The narrowest phones: the pepper buttons drop their chillies so that both stay on one row; the words Little and Big
+   still tell them apart. */
+@media (max-width: 360px) {
+  .choice[data-call='little']:not(.primary) .chili,
+  .choice[data-call='big']:not(.primary) .chili {
+    display: none;
+  }
+}
+
+.hand > .btn { grid-column: 1 / -1; justify-self: center; }
+</style></head>
+<body><div id="root">
+<div class="app" id="home"><main class="home" data-testid="home"><h1><span class="chili"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.9 9.3c1.9-.9 4.7-.8 6.2.7 1.2 1.5.9 4.1-.7 6.3-2.7 3.6-7.9 6.1-14.3 6.3-.8 0-1-.8-.3-1.2 4.4-2.1 7.1-5.5 8.1-9.3.3-1.3.5-2.3 1-2.8z"/><path fill="currentColor" d="M11.6 8.7c1.6-2.6 6.1-3 8.4 0-1.7-.5-2.8-.2-3.7.8-1.2-1.1-3-1.3-4.7-.8z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M15.9 7.2c-.2-1.9.6-3.5 2.6-4.3"/></svg></span><span>Pepper</span></h1><p class="suits" aria-hidden="true">♠︎ <span class="red">♥︎</span> <span class="red">♦︎</span> ♣︎</p><div class="stack"><button type="button" class="btn primary">New game</button><button type="button" class="btn">How to play</button><button type="button" class="btn">Settings</button></div><div data-testid="home-notes"><p class="home-note">Ready to play offline</p></div></main></div>
+<div class="app" id="bid"><div class="table" data-testid="table" data-phase="bidding">
+<div class="strip" data-region="strip"><button type="button" class="strip-score" data-testid="score-strip"><span class="score-us">Us 0</span><span class="score-dot"> · </span><span class="score-them">Them 0</span><span class="visually-hidden">. Score sheet</span></button><span class="game-to">Game to 30</span><button type="button" class="strip-menu"><span class="menu-icon" aria-hidden="true"></span>Menu</button></div>
+<div class="area-north"><div class="seat seat-2" data-testid="seat-2" data-region="seat" data-turn="false"><span class="seat-name">North (partner)</span><span class="seat-note" data-note="bid">bid 3</span><span class="backs" role="img" aria-label="6 cards"><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-west"><div class="seat seat-1" data-testid="seat-1" data-region="seat" data-turn="false"><span class="seat-name">West</span><span class="seat-note" data-note="dealer"><span class="dealer-button" aria-hidden="true">D</span><span class="visually-hidden">dealer</span></span><span class="backs" role="img" aria-label="6 cards"><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="centre" data-testid="centre" data-region="centre"><div class="panel" data-testid="bid-panel"><p class="panel-text high-bid" data-team="us"><span class="line"><span class="hb-who">North bid</span> <span class="hb-num">3</span><span class="visually-hidden">.</span> </span></p><p class="panel-text"><span class="line">Your call. </span><span class="line">One call each. </span></p><div class="panel-row"><button type="button" class="choice" data-call="pass">Pass</button><button type="button" class="choice" data-call="number" data-bid="4">4</button><button type="button" class="choice" data-call="number" data-bid="5">5</button></div>
+<div class="panel-row"><button type="button" class="choice" data-call="little"><span class="call-label"><span class="chili"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.9 9.3c1.9-.9 4.7-.8 6.2.7 1.2 1.5.9 4.1-.7 6.3-2.7 3.6-7.9 6.1-14.3 6.3-.8 0-1-.8-.3-1.2 4.4-2.1 7.1-5.5 8.1-9.3.3-1.3.5-2.3 1-2.8z"/><path fill="currentColor" d="M11.6 8.7c1.6-2.6 6.1-3 8.4 0-1.7-.5-2.8-.2-3.7.8-1.2-1.1-3-1.3-4.7-.8z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M15.9 7.2c-.2-1.9.6-3.5 2.6-4.3"/></svg></span><span>Little pepper</span></span><span class="note">all six tricks · 7</span></button><button type="button" class="choice" data-call="big"><span class="call-label"><span class="chili"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.9 9.3c1.9-.9 4.7-.8 6.2.7 1.2 1.5.9 4.1-.7 6.3-2.7 3.6-7.9 6.1-14.3 6.3-.8 0-1-.8-.3-1.2 4.4-2.1 7.1-5.5 8.1-9.3.3-1.3.5-2.3 1-2.8z"/><path fill="currentColor" d="M11.6 8.7c1.6-2.6 6.1-3 8.4 0-1.7-.5-2.8-.2-3.7.8-1.2-1.1-3-1.3-4.7-.8z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M15.9 7.2c-.2-1.9.6-3.5 2.6-4.3"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.9 9.3c1.9-.9 4.7-.8 6.2.7 1.2 1.5.9 4.1-.7 6.3-2.7 3.6-7.9 6.1-14.3 6.3-.8 0-1-.8-.3-1.2 4.4-2.1 7.1-5.5 8.1-9.3.3-1.3.5-2.3 1-2.8z"/><path fill="currentColor" d="M11.6 8.7c1.6-2.6 6.1-3 8.4 0-1.7-.5-2.8-.2-3.7.8-1.2-1.1-3-1.3-4.7-.8z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M15.9 7.2c-.2-1.9.6-3.5 2.6-4.3"/></svg></span><span>Big pepper</span></span><span class="note">all six, alone · 14</span></button></div></div></div>
+<div class="area-east"><div class="seat seat-3" data-testid="seat-3" data-region="seat" data-turn="false"><span class="seat-name">East</span><span class="seat-note" data-note="passed">passed</span><span class="backs" role="img" aria-label="6 cards"><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-side"><div class="seat seat-0" data-testid="seat-0" data-region="seat" data-turn="true"><span class="seat-name">You</span></div><p class="trump-line" data-region="trump"></p>
+<div class="hand" data-testid="hand" data-region="hand"><button type="button" class="card" data-card="AS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">A</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="KS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">K</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="JS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">J</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="AH" data-state="idle" data-selected="false"><span class="face" data-red="true" aria-hidden="true"><span class="rank">A</span><span class="suit">♥︎</span></span></button><button type="button" class="card" data-card="9D" data-state="idle" data-selected="false"><span class="face" data-red="true" aria-hidden="true"><span class="rank">9</span><span class="suit">♦︎</span></span></button><button type="button" class="card" data-card="JC" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">J</span><span class="suit">♣︎</span></span></button></div>
+<p class="prompt" data-testid="prompt" data-region="prompt">Your call.</p></div>
+</div></div>
+<div class="app" id="declare"><div class="table" data-testid="table" data-phase="trump">
+<div class="strip" data-region="strip"><button type="button" class="strip-score" data-testid="score-strip"><span class="score-us">Us 0</span><span class="score-dot"> · </span><span class="score-them">Them 0</span><span class="visually-hidden">. Score sheet</span></button><span class="game-to">Game to 30</span><button type="button" class="strip-menu"><span class="menu-icon" aria-hidden="true"></span>Menu</button></div>
+<div class="area-north"><div class="seat seat-2" data-testid="seat-2" data-region="seat" data-turn="false"><span class="seat-name">North (partner)</span><span class="seat-note" data-note="passed">passed</span><span class="backs" role="img" aria-label="6 cards"><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-west"><div class="seat seat-1" data-testid="seat-1" data-region="seat" data-turn="false"><span class="seat-name">West</span><span class="seat-note" data-note="passed">passed</span><span class="backs" role="img" aria-label="6 cards"><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="centre" data-testid="centre" data-region="centre"><div class="panel" data-testid="declare-trump"><p class="panel-text"><span class="line">Name trump. </span></p><div class="panel-row"><button type="button" class="choice" data-trump="0"><span class="trump-name">Spades</span> <span class="trump-suit" data-red="false">♠︎</span></button><button type="button" class="choice" data-trump="1"><span class="trump-name">Hearts</span> <span class="trump-suit" data-red="true">♥︎</span></button><button type="button" class="choice" data-trump="2"><span class="trump-name">Diamonds</span> <span class="trump-suit" data-red="true">♦︎</span></button><button type="button" class="choice" data-trump="3"><span class="trump-name">Clubs</span> <span class="trump-suit" data-red="false">♣︎</span><span class="note">they must play</span></button></div><div class="panel-row"><button type="button" class="choice" data-trump="4"><span class="trump-name">No trump</span><span class="note">West leads</span></button></div></div></div>
+<div class="area-east"><div class="seat seat-3" data-testid="seat-3" data-region="seat" data-turn="false"><span class="seat-name">East</span><span class="seat-note" data-note="dealer"><span class="dealer-button" aria-hidden="true">D</span><span class="visually-hidden">dealer</span></span><span class="seat-note" data-note="passed">passed</span><span class="backs" role="img" aria-label="6 cards"><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-side"><div class="seat seat-0" data-testid="seat-0" data-region="seat" data-turn="true"><span class="seat-name">You</span><span class="seat-note" data-note="bid">bid 4</span></div><p class="trump-line" data-region="trump"></p>
+<div class="hand" data-testid="hand" data-region="hand"><button type="button" class="card" data-card="AS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">A</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="KS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">K</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="JS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">J</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="AH" data-state="idle" data-selected="false"><span class="face" data-red="true" aria-hidden="true"><span class="rank">A</span><span class="suit">♥︎</span></span></button><button type="button" class="card" data-card="9D" data-state="idle" data-selected="false"><span class="face" data-red="true" aria-hidden="true"><span class="rank">9</span><span class="suit">♦︎</span></span></button><button type="button" class="card" data-card="JC" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">J</span><span class="suit">♣︎</span></span></button></div>
+<p class="prompt" data-testid="prompt" data-region="prompt">You won the bid. Make your declaration.</p></div>
+</div></div>
+<div class="app" id="decide"><div class="table" data-testid="table" data-phase="decision">
+<div class="strip" data-region="strip"><button type="button" class="strip-score" data-testid="score-strip"><span class="score-us">Us 0</span><span class="score-dot"> · </span><span class="score-them">Them 0</span><span class="visually-hidden">. Score sheet</span></button><span class="game-to">Game to 30</span><button type="button" class="strip-menu"><span class="menu-icon" aria-hidden="true"></span>Menu</button></div>
+<div class="area-north"><div class="seat seat-2" data-testid="seat-2" data-region="seat" data-turn="false"><span class="seat-name">North (partner)</span><span class="seat-note" data-note="passed">passed</span><span class="speech"><q>Maybe</q></span><span class="backs" role="img" aria-label="6 cards"><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-west"><div class="seat seat-1" data-testid="seat-1" data-region="seat" data-turn="false"><span class="seat-name">West</span><span class="seat-note" data-note="bid">bid 4</span><span class="backs" role="img" aria-label="6 cards"><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="centre" data-testid="centre" data-region="centre"><div class="panel" data-testid="decide-panel"><button type="button" class="choice" data-decide="play"><span class="label">Play the hand:</span> <span class="note">1 point a trick. Take none and lose 4. Set them and they lose 4.</span></button><button type="button" class="choice" data-decide="let-go"><span class="label">Let them have it:</span> <span class="note">Them +4, to 4. Us no change.</span></button></div></div>
+<div class="area-east"><div class="seat seat-3" data-testid="seat-3" data-region="seat" data-turn="false"><span class="seat-name">East</span><span class="seat-note" data-note="passed">passed</span><span class="backs" role="img" aria-label="6 cards"><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-side"><div class="seat seat-0" data-testid="seat-0" data-region="seat" data-turn="true"><span class="seat-name">You</span><span class="seat-note" data-note="dealer"><span class="dealer-button" aria-hidden="true">D</span><span class="visually-hidden">dealer</span></span><span class="seat-note" data-note="passed">passed</span></div><p class="trump-line" data-region="trump"><span class="trump-head">Trump ♥︎</span></p>
+<div class="hand" data-testid="hand" data-region="hand"><button type="button" class="card" data-card="AH" data-state="idle" data-selected="false" data-trump="true"><span class="face" data-red="true" aria-hidden="true"><span class="rank">A</span><span class="suit">♥︎</span></span></button><button type="button" class="card" data-card="AS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">A</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="KS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">K</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="JS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">J</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="9D" data-state="idle" data-selected="false"><span class="face" data-red="true" aria-hidden="true"><span class="rank">9</span><span class="suit">♦︎</span></span></button><button type="button" class="card" data-card="JC" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">J</span><span class="suit">♣︎</span></span></button></div>
+<p class="prompt" data-testid="prompt" data-region="prompt">Play the hand, or let them have it?</p></div>
+</div></div>
+<div class="app" id="trick"><div class="table" data-testid="table" data-phase="play">
+<div class="strip" data-region="strip"><button type="button" class="strip-score" data-testid="score-strip"><span class="score-us">Us 0</span><span class="score-dot"> · </span><span class="score-them">Them 0</span><span class="visually-hidden">. Score sheet</span></button><span class="game-to">Game to 30</span><button type="button" class="strip-menu"><span class="menu-icon" aria-hidden="true"></span>Menu</button></div>
+<div class="area-north"><div class="seat seat-2" data-testid="seat-2" data-region="seat" data-turn="false"><span class="seat-name">North (partner)</span><span class="backs" role="img" aria-label="3 cards"><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-west"><div class="seat seat-1" data-testid="seat-1" data-region="seat" data-turn="false"><span class="seat-name">West</span><span class="backs" role="img" aria-label="3 cards"><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="centre" data-testid="centre" data-region="centre"><div class="trick" data-testid="trick-area"><span class="card small spot-north" role="img"><span class="face" data-red="true" aria-hidden="true"><span class="rank">9</span><span class="suit">♥︎</span></span></span><span class="card small spot-west" role="img"><span class="face" data-red="true" aria-hidden="true"><span class="rank">Q</span><span class="suit">♥︎</span></span><span class="tag">led</span></span><span class="card small spot-east" role="img"><span class="face" data-red="false" aria-hidden="true"><span class="rank">10</span><span class="suit">♠︎</span></span></span></div></div>
+<div class="area-east"><div class="seat seat-3" data-testid="seat-3" data-region="seat" data-turn="false"><span class="seat-name">East</span><span class="seat-note" data-note="dealer"><span class="dealer-button" aria-hidden="true">D</span><span class="visually-hidden">dealer</span></span><span class="backs" role="img" aria-label="3 cards"><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-side"><div class="seat seat-0" data-testid="seat-0" data-region="seat" data-turn="true"><span class="seat-name">You</span><span class="seat-note" data-note="bid">bid 4</span></div><p class="trump-line" data-region="trump"><span class="trump-head">Trump ♠︎</span><span class="tl-dot"> · </span><span class="tl-tricks">tricks: <span class="tl-us">Us 1</span>, <span class="tl-them">Them 1</span></span><span class="tracker" aria-hidden="true"><span class="tr-label">Us</span><span class="slot" data-won="us"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot"></span><span class="slot" data-won="them"></span><span class="tr-label">Them</span></span></p>
+<div class="hand" data-testid="hand" data-region="hand"><button type="button" class="card" data-card="JS" data-state="dimmed" data-selected="false" data-trump="true"><span class="face" data-red="false" aria-hidden="true"><span class="rank">J</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="AS" data-state="dimmed" data-selected="false" data-trump="true"><span class="face" data-red="false" aria-hidden="true"><span class="rank">A</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="KS" data-state="dimmed" data-selected="false" data-trump="true"><span class="face" data-red="false" aria-hidden="true"><span class="rank">K</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="AH" data-state="playable" data-selected="false"><span class="face" data-red="true" aria-hidden="true"><span class="rank">A</span><span class="suit">♥︎</span></span></button></div>
+<p class="prompt" data-testid="prompt" data-region="prompt">Your turn. West led hearts.</p></div>
+</div></div>
+<div class="app" id="result"><div class="table" data-testid="table" data-phase="handEnd">
+<div class="strip" data-region="strip"><button type="button" class="strip-score" data-testid="score-strip"><span class="score-us">Us 4</span><span class="score-dot"> · </span><span class="score-them">Them 2</span><span class="visually-hidden">. Score sheet</span></button><span class="game-to">Game to 30</span><button type="button" class="strip-menu"><span class="menu-icon" aria-hidden="true"></span>Menu</button></div>
+<div class="area-north"><div class="seat seat-2" data-testid="seat-2" data-region="seat" data-turn="false"><span class="seat-name">North (partner)</span></div></div>
+<div class="area-west"><div class="seat seat-1" data-testid="seat-1" data-region="seat" data-turn="false"><span class="seat-name">West</span></div></div>
+<div class="centre" data-testid="centre" data-region="centre"><div class="panel result" data-testid="result-panel"><p class="panel-text"><span class="line">You bid 4 and took 4: +4 </span><span class="line">West and East took 2 tricks: +2 </span></p><p class="panel-text totals"><strong><span class="score-us">Us 4</span><span class="score-dot"> · </span><span class="score-them">Them 2</span></strong></p><div class="panel-row"><button type="button" class="choice primary">Next hand</button></div></div></div>
+<div class="area-east"><div class="seat seat-3" data-testid="seat-3" data-region="seat" data-turn="false"><span class="seat-name">East</span><span class="seat-note" data-note="dealer"><span class="dealer-button" aria-hidden="true">D</span><span class="visually-hidden">dealer</span></span></div></div>
+<div class="area-side"><div class="seat seat-0" data-testid="seat-0" data-region="seat" data-turn="false"><span class="seat-name">You</span><span class="seat-note" data-note="bid">bid 4</span></div><p class="trump-line" data-region="trump"><span class="trump-head">Trump ♠︎</span><span class="tl-dot"> · </span><span class="tl-tricks">tricks: <span class="tl-us">Us 4</span>, <span class="tl-them">Them 2</span></span><span class="tracker" aria-hidden="true"><span class="tr-label">Us</span><span class="slot" data-won="us"></span><span class="slot" data-won="us"></span><span class="slot" data-won="us"></span><span class="slot" data-won="us"></span><span class="slot" data-won="them"></span><span class="slot" data-won="them"></span><span class="tr-label">Them</span></span></p>
+<div class="hand" data-testid="hand" data-region="hand"></div>
+<p class="prompt" data-testid="prompt" data-region="prompt">The hand is over.</p></div>
+</div></div>
+<div class="app" id="gameover"><div class="table" data-testid="table" data-phase="gameOver">
+<div class="strip" data-region="strip"><button type="button" class="strip-score" data-testid="score-strip"><span class="score-us">Us 31</span><span class="score-dot"> · </span><span class="score-them">Them 7</span><span class="visually-hidden">. Score sheet</span></button><span class="game-to">Game to 30</span><button type="button" class="strip-menu"><span class="menu-icon" aria-hidden="true"></span>Menu</button></div>
+<div class="area-north"><div class="seat seat-2" data-testid="seat-2" data-region="seat" data-turn="false"><span class="seat-name">North (partner)</span></div></div>
+<div class="area-west"><div class="seat seat-1" data-testid="seat-1" data-region="seat" data-turn="false"><span class="seat-name">West</span></div></div>
+<div class="centre" data-testid="centre" data-region="centre"><div class="panel" data-testid="game-over"><p class="panel-text game-over-line" data-winner="us">You and North win the game, 31 to 7.</p><p class="panel-text totals"><strong><span class="score-us">Us 31</span><span class="score-dot"> · </span><span class="score-them">Them 7</span></strong></p><div class="panel-row"><button type="button" class="choice primary">New game</button><button type="button" class="choice">Score sheet</button><button type="button" class="choice">Home</button></div></div></div>
+<div class="area-east"><div class="seat seat-3" data-testid="seat-3" data-region="seat" data-turn="false"><span class="seat-name">East</span><span class="seat-note" data-note="dealer"><span class="dealer-button" aria-hidden="true">D</span><span class="visually-hidden">dealer</span></span></div></div>
+<div class="area-side"><div class="seat seat-0" data-testid="seat-0" data-region="seat" data-turn="false"><span class="seat-name">You</span><span class="seat-note" data-note="bid">bid 4</span></div><p class="trump-line" data-region="trump"><span class="trump-head">Trump ♠︎</span><span class="tl-dot"> · </span><span class="tl-tricks">tricks: <span class="tl-us">Us 4</span>, <span class="tl-them">Them 2</span></span><span class="tracker" aria-hidden="true"><span class="tr-label">Us</span><span class="slot" data-won="us"></span><span class="slot" data-won="us"></span><span class="slot" data-won="us"></span><span class="slot" data-won="us"></span><span class="slot" data-won="them"></span><span class="slot" data-won="them"></span><span class="tr-label">Them</span></span></p>
+<div class="hand" data-testid="hand" data-region="hand"></div>
+<p class="prompt" data-testid="prompt" data-region="prompt">The game is over.</p></div>
+</div></div>
+<div class="app" id="sheet"><div class="table" data-testid="table" data-phase="play">
+<div class="strip" data-region="strip"><button type="button" class="strip-score" data-testid="score-strip"><span class="score-us">Us 13</span><span class="score-dot"> · </span><span class="score-them">Them −10</span><span class="visually-hidden">. Score sheet</span></button><span class="game-to">Game to 30</span><button type="button" class="strip-menu"><span class="menu-icon" aria-hidden="true"></span>Menu</button></div>
+<div class="area-north"><div class="seat seat-2" data-testid="seat-2" data-region="seat" data-turn="false"><span class="seat-name">North (partner)</span><span class="backs" role="img" aria-label="3 cards"><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-west"><div class="seat seat-1" data-testid="seat-1" data-region="seat" data-turn="false"><span class="seat-name">West</span><span class="backs" role="img" aria-label="3 cards"><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="centre" data-testid="centre" data-region="centre"></div>
+<div class="area-east"><div class="seat seat-3" data-testid="seat-3" data-region="seat" data-turn="false"><span class="seat-name">East</span><span class="backs" role="img" aria-label="3 cards"><span class="back"></span><span class="back"></span><span class="back"></span></span></div></div>
+<div class="area-side"><div class="seat seat-0" data-testid="seat-0" data-region="seat" data-turn="false"><span class="seat-name">You</span></div><p class="trump-line" data-region="trump"></p>
+<div class="hand" data-testid="hand" data-region="hand"><button type="button" class="card" data-card="AS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">A</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="KS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">K</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="JS" data-state="idle" data-selected="false"><span class="face" data-red="false" aria-hidden="true"><span class="rank">J</span><span class="suit">♠︎</span></span></button><button type="button" class="card" data-card="AH" data-state="idle" data-selected="false"><span class="face" data-red="true" aria-hidden="true"><span class="rank">A</span><span class="suit">♥︎</span></span></button></div>
+<p class="prompt" data-testid="prompt" data-region="prompt"></p></div>
+</div><div class="sheet" role="dialog" aria-modal="true" aria-label="Score sheet" tabindex="-1"><div class="sheet-head"><h2>Score sheet</h2><button type="button" class="btn">Close</button></div><div class="sheet-body" tabindex="0"><p class="sheet-score"><strong><span class="score-us">Us 13</span><span class="score-dot"> · </span><span class="score-them">Them −10</span></strong></p><table class="sheet-table"><thead><tr><th scope="col">Hand</th><th scope="col">Bid</th><th scope="col">Result</th><th scope="col">Us</th><th scope="col">Them</th></tr></thead><tbody><tr><td>1</td><td>You bid 4 in spades</td><td>made</td><td>4 (+4)</td><td>2 (+2)</td></tr><tr><td>2</td><td>East bid 5 in hearts</td><td>set</td><td>6 (+2)</td><td>−3 (−5)</td></tr><tr><td>3</td><td>North bid little pepper in clubs</td><td>made</td><td>13 (+7)</td><td>−10 (−7)</td></tr></tbody></table></div></div></div>
+</div>
+<script>
+function show(){var t=(location.hash||'#bid').slice(1);document.querySelectorAll('.app').forEach(function(a){a.hidden=a.id!==t;});}
+window.addEventListener('hashchange',show);show();
+</script>
+</body></html>
