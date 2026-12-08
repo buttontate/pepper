@@ -1,4 +1,5 @@
 dist
 docs
 evaluation
+.superpowers
 package-lock.json
