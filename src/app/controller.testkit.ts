@@ -27,6 +27,11 @@ export interface Options {
   atSafePoint?: (where: 'home' | 'deal') => Promise<void>;
   onGameStarted?: () => void;
   switchedAt?: 'home' | 'deal' | null;
+  /**
+   * Whether the device asks for reduced motion. It defaults to true so that no deal is shown and every test that
+   * is not about the deal times a new game as it always has; only the deal's own tests pass false.
+   */
+  reducedMotion?: boolean;
 }
 
 export function harness(options: Options = {}) {
@@ -39,6 +44,7 @@ export function harness(options: Options = {}) {
     hold: options.hold ?? false,
     refuseWrites: options.refuseWrites ?? false,
     hidden: false,
+    reducedMotion: options.reducedMotion ?? true,
     fellBack: false,
   };
   const storage: KeyValue = {
@@ -86,6 +92,7 @@ export function harness(options: Options = {}) {
     randomSeed: () => SEED_WEST_FIRST,
     now: () => Date.now(),
     isHidden: () => flags.hidden,
+    reducedMotion: () => flags.reducedMotion,
     onVisibilityChange: (fn) => {
       watchers.push(fn);
     },

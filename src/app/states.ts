@@ -1,6 +1,14 @@
 // Prepared games for the unit, component and browser tests. All are built from Deal A of the engine's test kit:
 // South (the human) holds JS JC AS KS AH 9D.
-import { NO_TRUMP, gameFromDeal, type Bid, type GameState, type Settings } from '../engine/index.ts';
+import {
+  NO_TRUMP,
+  applyAction,
+  gameFromDeal,
+  legalActions,
+  type Bid,
+  type GameState,
+  type Settings,
+} from '../engine/index.ts';
 import {
   CONTINUE,
   DEAL_A,
@@ -82,3 +90,12 @@ export const handScored = (scores?: [number, number]): GameState =>
   run(playCards(southToLead(scores), LINE_4_2), CONTINUE);
 /** South needed 4 at 27 and made it: the game is over, 31 to 7. */
 export const gameWon = (): GameState => run(handScored([27, 5]), CONTINUE);
+/**
+ * Deal A with North dealing, played out by taking the first legal action until the hand is scored: waiting for
+ * "Next hand", which deals with East dealing, so South is first to speak.
+ */
+export const handScoredByNorth = (): GameState => {
+  let game = gameFromDeal({ hands: DEAL_A, dealer: 2 });
+  while (game.hand.phase !== 'handEnd') game = applyAction(game, legalActions(game)[0]!);
+  return game;
+};

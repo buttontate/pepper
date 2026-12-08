@@ -38,6 +38,8 @@ export interface ControllerDeps {
   /** A clock in milliseconds, used only to measure how long the page was hidden. */
   now(): number;
   isHidden(): boolean;
+  /** Whether the device asks for reduced motion; asked each time a hand is dealt. */
+  reducedMotion(): boolean;
   onVisibilityChange(fn: () => void): void;
   pace: 'normal' | 'off';
   fixedSeed: string | null;
@@ -57,6 +59,8 @@ export interface Snapshot {
   cannotSave: boolean;
   botsFellBack: boolean;
   notice: string | null;
+  /** The deal being shown: the dealt hand's number, and the deal's full length in milliseconds. */
+  showingDeal: { hand: number; ms: number } | null;
 }
 
 export interface Controller {
@@ -72,15 +76,20 @@ export interface Controller {
   pause(): void;
   resume(): void;
   goHome(): void;
+  /** Ends the deal being shown at once; does nothing when none is shown. */
+  endDeal(): void;
   setSettings(settings: Settings): void;
   setSpeed(speed: Speed): void;
 }
 
-/** In milliseconds: `bot` is the wait before a computer player acts, `trick` how long a finished trick stays on the table. */
-export const PACE: Record<Speed, { bot: number; trick: number }> = {
-  relaxed: { bot: 1500, trick: 2200 },
-  normal: { bot: 900, trick: 1500 },
-  fast: { bot: 400, trick: 800 },
+/**
+ * In milliseconds: `bot` is the wait before a computer player acts, `trick` how long a finished trick stays on the table,
+ * `deal` how long the deal of a new hand is shown before anyone may act (0: it is not shown).
+ */
+export const PACE: Record<Speed, { bot: number; trick: number; deal: number }> = {
+  relaxed: { bot: 1500, trick: 2200, deal: 2000 },
+  normal: { bot: 900, trick: 1500, deal: 1500 },
+  fast: { bot: 400, trick: 800, deal: 0 },
 };
 export const LONG_ABSENCE_MS = 30_000;
 
@@ -100,6 +109,8 @@ export function createController(deps: ControllerDeps): Controller {
   let dealing = false;
   /** Identifies the one wait for the safe point 'deal' that may still deal; "New game" voids it. */
   let dealWait: object | null = null;
+  /** The deal being shown, with the time it ends by `deps.now()`; holding the end keeps a change from restarting it. */
+  let showing: { hand: number; ms: number; endsAt: number } | null = null;
   let paused = false;
   let waitingForTap = false;
   /** When the page was hidden, by `deps.now()`; null while it is shown. */
@@ -167,6 +178,7 @@ export function createController(deps: ControllerDeps): Controller {
       cannotSave,
       botsFellBack: deps.bots.fellBack(),
       notice,
+      showingDeal: showing === null ? null : { hand: showing.hand, ms: showing.ms },
     };
   }
 
@@ -192,14 +204,32 @@ export function createController(deps: ControllerDeps): Controller {
     schedule();
   }
 
-  const delays = (): { bot: number; trick: number } =>
-    deps.pace === 'off' || skipping ? { bot: 0, trick: 0 } : PACE[prefs.speed];
+  const delays = (): { bot: number; trick: number; deal: number } =>
+    deps.pace === 'off' || skipping ? { bot: 0, trick: 0, deal: 0 } : PACE[prefs.speed];
+
+  /** Starts showing the deal of the hand just dealt, if the player is watching and the deal has a length. */
+  function beginDeal(): void {
+    showing = null;
+    if (game === null) return;
+    const ms = delays().deal;
+    if (ms <= 0 || deps.reducedMotion() || deps.isHidden()) return;
+    showing = { hand: viewFor(game, 0).handNumber, ms, endsAt: deps.now() + ms };
+  }
 
   function schedule(): void {
     if (game === null || screen !== 'table' || dealing || paused || waitingForTap || deps.isHidden()) return;
     const phase = game.hand.phase;
     if (phase === 'handEnd' || phase === 'gameOver') {
       skipping = false;
+      return;
+    }
+    if (showing !== null) {
+      // Nobody is asked while the deal is shown; when it ends, play goes on as it does after any deal.
+      timer = deps.timers.set(Math.max(0, showing.endsAt - deps.now()), () => {
+        timer = null;
+        showing = null;
+        changed();
+      });
       return;
     }
     if (phase === 'trickEnd') {
@@ -218,12 +248,13 @@ export function createController(deps: ControllerDeps): Controller {
   }
 
   /** Applies an action the engine must accept, whoever it is for; the engine's refusal is not shown. */
-  function step(state: GameState, action: Action): boolean {
+  function step(state: GameState, action: Action, dealt = false): boolean {
     try {
       game = applyAction(state, action);
     } catch {
       return false;
     }
+    if (dealt) beginDeal();
     persist();
     changed();
     return true;
@@ -253,7 +284,7 @@ export function createController(deps: ControllerDeps): Controller {
   };
 
   function run(actions: Action[]): void {
-    if (game === null || screen !== 'table' || dealing || paused || waitingForTap) return;
+    if (game === null || screen !== 'table' || dealing || paused || waitingForTap || showing !== null) return;
     try {
       let next = game;
       for (const action of actions) {
@@ -279,6 +310,7 @@ export function createController(deps: ControllerDeps): Controller {
     waitingForTap = false;
     dealing = false;
     dealWait = null;
+    beginDeal();
     persist();
     changed();
     deps.onGameStarted?.();
@@ -331,6 +363,7 @@ export function createController(deps: ControllerDeps): Controller {
   deps.onVisibilityChange(() => {
     if (deps.isHidden()) {
       hiddenAt = deps.now();
+      showing = null;
       changed();
       return;
     }
@@ -358,7 +391,7 @@ export function createController(deps: ControllerDeps): Controller {
       if (game === null || screen !== 'table' || dealing || paused || game.hand.phase !== 'handEnd') return;
       waitingForTap = false;
       if (deps.atSafePoint === undefined) {
-        step(game, { type: 'continue' });
+        step(game, { type: 'continue' }, true);
         return;
       }
       const wait = {};
@@ -370,12 +403,13 @@ export function createController(deps: ControllerDeps): Controller {
         dealWait = null;
         dealing = false;
         // The rules may have changed meanwhile, which makes a new game object: deal from the one now held.
-        if (game !== null && screen === 'table' && game.hand.phase === 'handEnd') step(game, { type: 'continue' });
-        else changed();
+        if (game !== null && screen === 'table' && game.hand.phase === 'handEnd') {
+          step(game, { type: 'continue' }, true);
+        } else changed();
       });
     },
     skipToResult() {
-      if (game === null || screen !== 'table' || dealing || paused || waitingForTap) return;
+      if (game === null || screen !== 'table' || dealing || paused || waitingForTap || showing !== null) return;
       const phase = game.hand.phase;
       if (viewFor(game, 0).sittingOut !== 0 || phase === 'handEnd' || phase === 'gameOver') return;
       skipping = true;
@@ -390,6 +424,12 @@ export function createController(deps: ControllerDeps): Controller {
     pause() {
       if (paused) return;
       paused = true;
+      showing = null;
+      changed();
+    },
+    endDeal() {
+      if (showing === null) return;
+      showing = null;
       changed();
     },
     resume() {
@@ -401,6 +441,7 @@ export function createController(deps: ControllerDeps): Controller {
       const wasAtHome = screen === 'home';
       screen = 'home';
       paused = false;
+      showing = null;
       skipping = false;
       if (game !== null && game.hand.phase === 'gameOver') {
         game = null;

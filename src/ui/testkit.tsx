@@ -19,6 +19,7 @@ export function fakeController(initial: Partial<Snapshot> = {}) {
     cannotSave: false,
     botsFellBack: false,
     notice: null,
+    showingDeal: null,
     ...initial,
   };
   const listeners = new Set<() => void>();
@@ -46,6 +47,7 @@ export function fakeController(initial: Partial<Snapshot> = {}) {
     pause: record('pause'),
     resume: record('resume'),
     goHome: record('goHome'),
+    endDeal: record('endDeal'),
     setSettings: record('setSettings'),
     setSpeed: record('setSpeed'),
   };

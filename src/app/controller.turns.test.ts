@@ -41,13 +41,13 @@ describe('the controller: computer turns', () => {
     expect(h.snap().thinking).toBeNull();
   });
   it.each([
-    ['relaxed', 1500, 2200],
-    ['normal', 900, 1500],
-    ['fast', 400, 800],
+    ['relaxed', 1500, 2200, 2000],
+    ['normal', 900, 1500, 1500],
+    ['fast', 400, 800, 0],
   ] as const)(
     'paces a %s game: %i ms before a computer action, %i ms for a finished trick (6.5)',
-    async (speed, bot, trick) => {
-      expect(PACE[speed]).toEqual({ bot, trick });
+    async (speed, bot, trick, deal) => {
+      expect(PACE[speed]).toEqual({ bot, trick, deal });
       const prefs = JSON.stringify({ v: 1, settings: DEFAULT_SETTINGS, speed });
       const h = opened(midTrick(), { hold: true, prefs });
       await vi.advanceTimersByTimeAsync(bot - 1);

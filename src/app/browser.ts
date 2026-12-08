@@ -57,6 +57,7 @@ export function browserDeps(): ControllerDeps {
     randomSeed,
     now: () => Date.now(),
     isHidden: () => document.visibilityState === 'hidden',
+    reducedMotion: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     onVisibilityChange: (fn) => document.addEventListener('visibilitychange', fn),
     ...addressHooks(window.location.search),
   };
