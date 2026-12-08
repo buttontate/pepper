@@ -130,6 +130,12 @@ describe('the controller: rules, speed and leaving', () => {
     expect(h.snap().prefs.settings).toEqual({ lowestBid: 1, noTrumpLead: 'bidder' });
     expect(h.saved().settings).toEqual({ lowestBid: 1, noTrumpLead: 'bidder' });
     expect(h.view().settings).toEqual(DEFAULT_SETTINGS);
+    // A device that refuses the preferences still gets the new rules in the game (9.4).
+    const refusing = opened(southToLead(), { refuseWrites: true });
+    refusing.controller.setSettings({ lowestBid: 1, noTrumpLead: 'bidder' });
+    refusing.flags.refuseWrites = false;
+    refusing.controller.act(play(0, 'JC'));
+    expect(refusing.saved().settings).toEqual({ lowestBid: 1, noTrumpLead: 'bidder' });
   });
   it('goes Home without losing the game, and comes back to the same point (6.1)', () => {
     const h = opened(southToLead());

@@ -205,12 +205,12 @@ export function createController(deps: ControllerDeps): Controller {
       prefs = { ...prefs, settings };
       try {
         savePrefs(deps.storage, prefs);
-        if (game !== null) {
-          game = changeRules(game, settings);
-          persist();
-        }
       } catch {
         cannotSave = true;
+      }
+      if (game !== null) {
+        game = changeRules(game, settings);
+        persist();
       }
       changed();
     },
