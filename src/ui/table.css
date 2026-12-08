@@ -26,10 +26,12 @@
   color: #fff;
   font: inherit;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 .game-to {
   font-size: 0.85rem;
+  white-space: nowrap;
 }
 .area-north {
   grid-area: north;
@@ -135,6 +137,8 @@
   gap: 4px;
   justify-content: center;
   min-height: 64px;
+  /* Room for a raised card below the trump line. */
+  margin-top: 8px;
 }
 .card {
   position: relative;
@@ -239,7 +243,7 @@
   min-height: 44px;
   padding: 6px 12px;
   border: 2px solid #fff;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: #fff;
   font: inherit;
@@ -255,4 +259,56 @@
 }
 .card[data-state='choosable'] {
   cursor: pointer;
+}
+
+/* The narrowest phones: the strip keeps a score of three digits and a minus sign on one line (spec 6.2). */
+@media (max-width: 360px) {
+  .strip {
+    gap: 4px;
+    padding: 0 4px;
+  }
+  .strip button {
+    padding: 0 6px;
+  }
+  .game-to {
+    font-size: 0.75rem;
+  }
+}
+/* A short upright phone: the name, notes and cards of a seat share a line, and the panel and hand are tighter, so the centre keeps its room. */
+@media (orientation: portrait) and (max-height: 500px) {
+  .area-north .seat,
+  .area-side .seat {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .area-north .backs,
+  .area-side .backs {
+    margin-top: 0;
+  }
+  .hand {
+    min-height: 52px;
+    margin-top: 4px;
+  }
+  .hand .card {
+    height: 52px;
+  }
+  .prompt {
+    min-height: 2.6em;
+    font-size: 0.9rem;
+  }
+  .panel,
+  .panel-row {
+    gap: 4px;
+  }
+  .panel-text {
+    font-size: 0.8rem;
+    line-height: 1.25;
+  }
+  .choice {
+    padding: 2px 8px;
+    line-height: 1.2;
+  }
 }
