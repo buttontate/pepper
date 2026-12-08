@@ -5,8 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
-// The green of the table: the page background in src/ui/shell.css, the icons, and the launch screen.
-const GREEN = '#0b5d3b';
+// The colour of the room: the page background in src/ui/shell.css, the icons, and the launch screen.
+const ROOM = '#0b1120';
 
 export default defineConfig({
   // Relative, so the same build works from a folder (GitHub Pages) and from the root of a domain.
@@ -29,8 +29,8 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        theme_color: GREEN,
-        background_color: GREEN,
+        theme_color: ROOM,
+        background_color: ROOM,
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },

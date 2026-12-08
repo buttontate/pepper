@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
 
-const GREEN = '#0b5d3b';
+const ROOM = '#0b1120';
 
 /** Width and height of a PNG, read from its header. */
 async function pngSize(request: APIRequestContext, url: string): Promise<string> {
@@ -29,8 +29,8 @@ test('the manifest has the name, relative addresses, standalone display and the 
     start_url: './',
     scope: './',
     display: 'standalone',
-    theme_color: GREEN,
-    background_color: GREEN,
+    theme_color: ROOM,
+    background_color: ROOM,
   });
   // No id: a relative id would be read against the whole site, which this app shares with others.
   expect(manifest.id).toBeUndefined();
@@ -52,7 +52,7 @@ test('the page names an Apple touch icon, and the launch colour is the colour of
   await page.goto('./');
   const icon = await page.evaluate(() => document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.href);
   expect(await pngSize(request, icon!)).toBe('180x180');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', GREEN);
-  const [r, g, b] = [1, 3, 5].map((at) => parseInt(GREEN.slice(at, at + 2), 16));
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', ROOM);
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(ROOM.slice(at, at + 2), 16));
   await expect(page.locator('body')).toHaveCSS('background-color', `rgb(${r}, ${g}, ${b})`);
 });

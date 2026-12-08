@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Snapshot } from '../app/controller.ts';
+import { Chili } from './Chili.tsx';
 import { CANNOT_SAVE_LINE, LABELS } from '../app/words.ts';
 
 export interface HomeProps {
@@ -16,7 +17,13 @@ export function Home({ snap, covered, homeNotes, onNewGame, onContinue, onHowToP
   const newGameClass = snap.canContinue ? 'btn' : 'btn primary';
   return (
     <main className="home" data-testid="home" data-covered={covered}>
-      <h1>{LABELS.title}</h1>
+      <h1>
+        <Chili n={1} />
+        <span>{LABELS.title}</span>
+      </h1>
+      <p className="suits" aria-hidden="true">
+        ♠︎ <span className="red">♥︎</span> <span className="red">♦︎</span> ♣︎
+      </p>
       <div className="stack">
         {snap.canContinue && (
           <button type="button" className="btn primary" onClick={onContinue}>

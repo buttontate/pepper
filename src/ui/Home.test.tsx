@@ -14,6 +14,17 @@ describe('Home (6.1)', () => {
     expect(screen.getByRole('heading', { name: 'Pepper' })).toBeVisible();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['New game', 'How to play', 'Settings']);
   });
+  it('puts a chilli and the suit row, both hidden from assistive technology, around the name (Midnight)', () => {
+    render(<App controller={fakeController(atHome).controller} homeNotes={null} />);
+    const heading = screen.getByRole('heading', { level: 1, name: 'Pepper' });
+    expect(heading.querySelectorAll('.chili svg')).toHaveLength(1);
+    const suits = heading.nextElementSibling;
+    expect(suits).toHaveClass('suits');
+    expect(suits?.tagName).toBe('P');
+    expect(suits).toHaveAttribute('aria-hidden', 'true');
+    expect(suits).toHaveTextContent('♠︎ ♥︎ ♦︎ ♣︎');
+    expect(suits?.querySelectorAll('.red')).toHaveLength(2);
+  });
   it('offers Continue game, with New game beside it, when a game is saved', () => {
     const fake = fakeController(withSavedGame);
     render(<App controller={fake.controller} homeNotes={null} />);
