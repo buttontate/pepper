@@ -47,6 +47,10 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // The floor of spec section 3. Keep in step with .browserslistrc and with the gate in index.html.
+    target: ['chrome100', 'edge100', 'firefox115', 'safari15.4', 'ios15.4'],
+  },
   worker: { format: 'es' },
   define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION ?? pkg.version) },
 });

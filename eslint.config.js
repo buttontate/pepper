@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import compat from 'eslint-plugin-compat';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
@@ -72,5 +73,19 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    // Browser features newer than the floor in .browserslistrc. Tests run in Node and jsdom, never in an old browser.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [
+      'src/**/*.test.{ts,tsx}',
+      'src/test/**',
+      'src/engine/testkit.ts',
+      'src/bots/testkit.ts',
+      'src/app/controller.testkit.ts',
+      'src/app/states.ts',
+      'src/ui/testkit.tsx',
+    ],
+    extends: [compat.configs['flat/recommended']],
   },
 ]);

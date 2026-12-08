@@ -2,6 +2,7 @@ html {
   height: 100%;
   overflow: hidden;
   -webkit-text-size-adjust: 100%;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari reads the -webkit- line above; Firefox on a computer does not resize text by itself */
   text-size-adjust: 100%;
 }
 body {
@@ -9,6 +10,7 @@ body {
   inset: 0;
   margin: 0;
   overflow: hidden;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari 15 ignores this; the fallback is the fixed body with overflow hidden, which cannot scroll or bounce */
   overscroll-behavior: none;
   touch-action: manipulation;
   background: #0b5d3b;
@@ -28,8 +30,10 @@ body {
   height: 100%;
 }
 /* Chrome 100 to 107 have no dvh unit, so the percentage above is the rule and this only refines it. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Chrome 100 to 107 skip this block and keep height: 100% from above */
 @supports (height: 100dvh) {
   #root {
+    /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- inside @supports; the fallback is height: 100% above */
     height: 100dvh;
   }
 }
@@ -104,6 +108,7 @@ body {
   height: 100%;
   padding: 24px 24px 32px;
   overflow-y: auto;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari 15 ignores this; the page behind is a fixed body that cannot scroll */
   overscroll-behavior: contain;
 }
 .home h1 {
@@ -134,6 +139,7 @@ body {
   min-height: 0;
   padding: 16px;
   overflow-y: auto;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari 15 ignores this; the page behind is a fixed body that cannot scroll */
   overscroll-behavior: contain;
 }
 
