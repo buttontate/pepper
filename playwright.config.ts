@@ -7,6 +7,9 @@ import { defineConfig } from '@playwright/test';
 const FOLDER = 'http://localhost:4317/pepper/';
 const ROOT = 'http://localhost:4318/';
 
+/** Spec files that have a project of their own, and so are kept out of `folder` and `root`. */
+const OWN_PROJECT = [/install\.spec\.ts/];
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -14,9 +17,17 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { browserName: 'chromium', baseURL: FOLDER, viewport: { width: 375, height: 667 } },
   projects: [
-    { name: 'folder' },
-    // Only the whole game and the reload are repeated from the root (spec 11.1 item 5).
-    { name: 'root', testMatch: /game\.spec\.ts/, use: { baseURL: ROOT } },
+    { name: 'folder', testIgnore: OWN_PROJECT },
+    // Only what spec 11.1 asks to see from a root as well: the whole game, the manifest and (Task 7) offline play.
+    {
+      name: 'root',
+      testMatch: [/game\.spec\.ts/, /manifest\.spec\.ts/],
+      testIgnore: OWN_PROJECT,
+      use: { baseURL: ROOT },
+    },
+    // Chromium's own check of the manifest needs the full browser, not the headless shell. Each test starts and
+    // stops a whole browser, which can take half a minute on a busy machine: hence the longer limit.
+    { name: 'install', testMatch: /install\.spec\.ts/, timeout: 120_000, use: { channel: 'chromium' } },
   ],
   webServer: [
     { command: 'npm run preview:folder', url: FOLDER, reuseExistingServer: false },
