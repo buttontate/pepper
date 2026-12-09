@@ -1017,11 +1017,18 @@
   line-height: 1;
   white-space: nowrap;
 }
-/* Below the line, a pepper key wraps its note before the row wraps: the two peppers stay side by side, leaving room. */
+/*
+ * Below the line, a pepper key wraps its note, and then its name, before the row wraps: the two peppers stay side by
+ * side, leaving room. In a wide bold face (DejaVu Sans, on Linux) "Little pepper" alone is too wide for half the row.
+ */
 .learn-line ~ .panel-row .choice[data-call='little'],
 .learn-line ~ .panel-row .choice[data-call='big'] {
   min-width: min-content;
   text-align: center;
+}
+.learn-line ~ .panel-row .choice[data-call='little'] .call-label,
+.learn-line ~ .panel-row .choice[data-call='big'] .call-label {
+  white-space: normal;
 }
 /* The key the tip suggests: a dashed ring, plainly not the focus ring, which replaces it when the key has the focus. */
 [data-learn='pick'] {
