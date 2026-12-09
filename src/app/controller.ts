@@ -80,6 +80,7 @@ export interface Controller {
   endDeal(): void;
   setSettings(settings: Settings): void;
   setSpeed(speed: Speed): void;
+  setLearn(learn: boolean): void;
 }
 
 /**
@@ -468,6 +469,15 @@ export function createController(deps: ControllerDeps): Controller {
     },
     setSpeed(speed) {
       prefs = { ...prefs, speed };
+      try {
+        savePrefs(deps.storage, prefs);
+      } catch {
+        cannotSave = true;
+      }
+      changed();
+    },
+    setLearn(learn) {
+      prefs = { ...prefs, learn };
       try {
         savePrefs(deps.storage, prefs);
       } catch {

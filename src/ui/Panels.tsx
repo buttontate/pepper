@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import type { Action, Bid, Card, SeatView, Trump } from '../engine/index.ts';
+import type { Action, Bid, Call, Card, SeatView, Trump } from '../engine/index.ts';
+import type { Tip } from '../app/learn.ts';
 import {
   BIG_PEPPER_ALONE,
   BRING_PARTNER,
   CHOOSE_DISCARD,
   CHOOSE_HAND_OVER,
   LABELS,
+  LEARN,
   PASS,
   TAKE_A_CARD,
   TAKE_A_CARD_NOTE,
@@ -17,6 +19,7 @@ import {
   discardButton,
   gameOverLine,
   handOverButton,
+  learnLine,
   pepperConfirm,
   resultWords,
   thisHandLines,
@@ -43,8 +46,41 @@ function Lines({ lines }: { lines: string[] }) {
   );
 }
 
-export function BidPanel({ view, onCall }: { view: SeatView; onCall(action: Action): void }) {
+/** Learn mode's tip for the step a panel shows (Learn mode 5.2 to 5.5), and what a tap on its line does. */
+export interface PanelLearn {
+  tip: Tip;
+  onWhy(): void;
+}
+
+/**
+ * Learn mode's line, above the keys: the label, the tip in a few words, and "Why?", which opens the explanation. The
+ * whole line is the button, so that it is easy to hit; all three parts are in its name.
+ */
+function LearnLine({ learn }: { learn: PanelLearn }) {
+  return (
+    <button type="button" className="learn-line" data-testid="learn-line" onClick={() => learn.onWhy()}>
+      <span className="learn-label">{LEARN.label}</span> <span className="learn-text">{learnLine(learn.tip)}</span>{' '}
+      <span className="learn-why">{LEARN.why}</span>
+    </button>
+  );
+}
+
+/** The key Learn mode suggests carries a ring (Learn mode 5.2 to 5.4); no key changes its name. */
+const ringIf = (picked: boolean): 'pick' | undefined => (picked ? 'pick' : undefined);
+const callOf = (action: Action): Call | null =>
+  action.type === 'bid' ? action.bid : action.type === 'pass' ? 'pass' : null;
+
+export function BidPanel({
+  view,
+  onCall,
+  learn,
+}: {
+  view: SeatView;
+  onCall(action: Action): void;
+  learn?: PanelLearn;
+}) {
   const [pepper, setPepper] = useState<6 | 7 | null>(null);
+  const suggested = learn?.tip.step === 'bid' ? learn.tip.call : null;
   const bids = view.legal.filter((a): a is Extract<Action, { type: 'bid' }> => a.type === 'bid');
   if (pepper !== null) {
     const words = pepperConfirm(pepper);
@@ -95,6 +131,7 @@ export function BidPanel({ view, onCall }: { view: SeatView; onCall(action: Acti
           <Lines lines={lines.slice(1)} />
         </>
       )}
+      {learn !== undefined && <LearnLine learn={learn} />}
       <div className="panel-row">
         {plain.map((action) => (
           <button
@@ -103,6 +140,7 @@ export function BidPanel({ view, onCall }: { view: SeatView; onCall(action: Acti
             className="choice"
             data-call={action.type === 'bid' ? 'number' : 'pass'}
             data-bid={action.type === 'bid' ? action.bid : undefined}
+            data-learn={ringIf(suggested !== null && callOf(action) === suggested)}
             onClick={() => onCall(action)}
           >
             {action.type === 'bid' ? bidButton(action.bid).label : PASS}
@@ -119,6 +157,7 @@ export function BidPanel({ view, onCall }: { view: SeatView; onCall(action: Acti
               className="choice"
               data-call={action.bid === 6 ? 'little' : 'big'}
               data-bid={action.bid}
+              data-learn={ringIf(action.bid === suggested)}
               onClick={() => setPepper(action.bid as 6 | 7)}
             >
               <span className="call-label">
@@ -140,13 +179,18 @@ export interface DeclarePanelProps {
   onDraft(draft: Draft): void;
   /** Sends the declaration. A draft passed in replaces the one shown: a tap that chooses and sends at once. */
   onConfirm(draft?: Draft): void;
+  /** Learn mode's tip for the step shown, if any (Learn mode 5.3 to 5.5). */
+  learn?: PanelLearn;
 }
 
-export function DeclarePanel({ view, draft, onDraft, onConfirm }: DeclarePanelProps) {
+export function DeclarePanel({ view, draft, onDraft, onConfirm, learn }: DeclarePanelProps) {
+  const tip = learn?.tip;
+  const line = learn !== undefined && <LearnLine learn={learn} />;
   if (draft.step === 'trump') {
     return (
       <div className="panel" data-testid="declare-trump">
         <p className="panel-text">{LABELS.nameTrump}</p>
+        {line}
         <div className="panel-row">
           {TRUMPS.map((trump) => {
             const note = trumpNote(trump, view.settings);
@@ -157,6 +201,7 @@ export function DeclarePanel({ view, draft, onDraft, onConfirm }: DeclarePanelPr
                 type="button"
                 className="choice"
                 data-trump={trump}
+                data-learn={ringIf(tip?.step === 'trump' && tip.trump === trump)}
                 onClick={() => onDraft({ ...draft, step: 'partner', trump })}
               >
                 <span className="trump-name">{key.name}</span>
@@ -193,10 +238,12 @@ export function DeclarePanel({ view, draft, onDraft, onConfirm }: DeclarePanelPr
     ) : null;
   if (draft.step === 'partner') {
     const big = view.bid === 7;
+    const mode = tip?.step === 'partner' ? tip.mode : null;
     return (
       <div className="panel" data-testid="declare-partner">
         {draft.trump !== null && <p className="panel-text">{chosenTrump(draft.trump)}</p>}
         {big && <p className="panel-text">{BIG_PEPPER_ALONE}</p>}
+        {line}
         <div className="panel-row">
           {big ? (
             <button type="button" className="choice primary" onClick={() => onConfirm(draft)}>
@@ -204,12 +251,20 @@ export function DeclarePanel({ view, draft, onDraft, onConfirm }: DeclarePanelPr
             </button>
           ) : (
             <>
-              <button type="button" className="choice" onClick={() => onConfirm({ ...draft, mode: 'together' })}>
+              <button
+                type="button"
+                className="choice"
+                data-mode="together"
+                data-learn={ringIf(mode === 'together')}
+                onClick={() => onConfirm({ ...draft, mode: 'together' })}
+              >
                 {BRING_PARTNER}
               </button>
               <button
                 type="button"
                 className="choice"
+                data-mode="card"
+                data-learn={ringIf(mode === 'card')}
                 onClick={() => onDraft({ ...draft, step: 'discard', mode: 'card' })}
               >
                 <span>{TAKE_A_CARD}</span>
@@ -226,6 +281,7 @@ export function DeclarePanel({ view, draft, onDraft, onConfirm }: DeclarePanelPr
     <div className="panel" data-testid="declare-discard">
       {draft.trump !== null && <p className="panel-text">{chosenTrump(draft.trump)}</p>}
       <p className="panel-text">{CHOOSE_DISCARD}</p>
+      {line}
       <div className="panel-row">
         {draft.discard !== null && (
           <button type="button" className="choice primary" onClick={() => onConfirm(draft)}>

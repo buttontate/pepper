@@ -50,6 +50,7 @@ export function fakeController(initial: Partial<Snapshot> = {}) {
     endDeal: record('endDeal'),
     setSettings: record('setSettings'),
     setSpeed: record('setSpeed'),
+    setLearn: record('setLearn'),
   };
   return {
     controller,

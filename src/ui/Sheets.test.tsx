@@ -150,7 +150,7 @@ describe('Settings (6.1)', () => {
     const pressed = within(sheet)
       .getAllByRole('button', { pressed: true })
       .map((b) => b.textContent);
-    expect(pressed).toEqual(['3', "The player to the bidder's left", 'Normal']);
+    expect(pressed).toEqual(['3', "The player to the bidder's left", 'Normal', 'Off']);
     expect(within(sheet).getByRole('group', { name: 'Game speed' })).toHaveTextContent('RelaxedNormalFast');
     expect(within(sheet).getByTestId('version')).toHaveTextContent('Version 0.0.0-test');
     const heads = within(sheet)
@@ -160,8 +160,22 @@ describe('Settings (6.1)', () => {
       'Lowest bid (applies from the next hand)',
       'Who leads at no trump (applies from the next hand)',
       'Game speed',
+      'Learn mode',
     ]);
     expect(sheet).not.toHaveTextContent('simpler method');
+  });
+  it('has a Learn mode group after Game speed, off by default, that calls setLearn (Learn mode 5.1)', () => {
+    const fake = renderTable(midTrick());
+    const sheet = open('Settings');
+    expect(within(sheet).getByRole('group', { name: 'Learn mode' })).toHaveTextContent('OffOn');
+    expect(within(sheet).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+    choose('On');
+    expect(fake.sent()).toEqual([['setLearn', true]]);
+  });
+  it('shows On pressed when Learn mode is on (Learn mode 5.1)', () => {
+    renderTable(midTrick(), { prefs: { ...DEFAULT_PREFS, learn: true } });
+    const sheet = open('Settings');
+    expect(within(sheet).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true');
   });
   it('sends each change to the controller', () => {
     const fake = renderTable(midTrick());

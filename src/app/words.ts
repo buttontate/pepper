@@ -6,7 +6,9 @@ import {
   isLeftBower,
   isPepper,
   isRightBower,
+  isTrump,
   rankOf,
+  strength,
   suitOf,
   tricksPromised,
   type Bid,
@@ -21,6 +23,7 @@ import {
   type Trick,
   type Trump,
 } from '../engine/index.ts';
+import type { BidTip, Count, CountLine, DiscardTip, PartnerTip, Reason, Tip, TrumpTip } from './learn.ts';
 
 const MINUS = '−';
 const DOT = '·';
@@ -500,6 +503,8 @@ export const SETTING_LABELS = {
   bidder: 'The bidder',
   speed: 'Game speed',
   speeds: { relaxed: 'Relaxed', normal: 'Normal', fast: 'Fast' },
+  learn: 'Learn mode',
+  learns: { off: 'Off', on: 'On' },
   nextHand: 'applies from the next hand',
 };
 
@@ -573,3 +578,239 @@ export const FROM_NORTH_MARK = 'N';
 export const fromNorthName = (name: string): string => `${name}, from North`;
 /** The prompt line while a new hand's deal is shown (6.3 step 1). */
 export const dealsLine = (dealer: Seat): string => `${doing(dealer, 'deal', 'deals')}.`;
+
+// ---------------------------------------------------------------------------
+// Learn mode
+// ---------------------------------------------------------------------------
+
+export const LEARN = { label: 'Learn', why: 'Why?', discardMark: 'Out' };
+
+/** A count kept in halves, as it is written: 7 is "3½", 1 is "½", -1 is "−½". */
+export function halvesText(halves: number): string {
+  const sign = halves < 0 ? MINUS : '';
+  const abs = Math.abs(halves);
+  const whole = Math.floor(abs / 2);
+  const half = abs % 2 === 1 ? '½' : '';
+  return `${sign}${whole === 0 && half !== '' ? '' : whole}${half}`;
+}
+
+/** The mark a card carries on the count: "½" or "1". */
+export const markText = (halves: 1 | 2): string => (halves === 1 ? '½' : '1');
+
+/** A trump as the tips name it: its symbol, or "no trump". */
+const learnTrump = (trump: Trump): string => (trump === NO_TRUMP ? 'no trump' : (SUIT_SYMBOLS[trump] as string));
+const learnOpening = (trump: Trump): string => (trump === NO_TRUMP ? 'At no trump' : `With ${learnTrump(trump)} trump`);
+
+/** The lines' sum, with the trumps short of three taken off: "4 − ½ short of trumps". */
+function countParts(count: Count): string {
+  const cards = halvesText(count.lines.reduce((sum, line) => sum + line.halves, 0));
+  return count.short > 0 ? `${cards} ${MINUS} ${halvesText(count.short)} short of trumps` : cards;
+}
+
+/** Trumps as a list: "♥︎", "♥︎ and ♣︎", "♥︎, ♦︎ and no trump". */
+function trumpList(trumps: Trump[]): string {
+  const names = trumps.map(learnTrump);
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** The other trumps that count as much as the tip's best, in the order spades, hearts, diamonds, clubs, no trump. */
+const tiedWith = (tip: BidTip | TrumpTip): Trump[] =>
+  tip.all.filter((count) => count.trump !== tip.best.trump && count.alone === tip.best.alone).map((c) => c.trump);
+
+/** The one line the Learn panel shows for a tip. */
+export function learnLine(tip: Tip): string {
+  switch (tip.step) {
+    case 'bid': {
+      const opening = learnOpening(tip.best.trump);
+      if (tip.why === 'big') return `${opening}, your cards alone count ${halvesText(tip.best.alone)}. Big pepper.`;
+      let ending: string;
+      if (tip.why === 'bid') ending = `Bid ${tip.want}.`;
+      else if (tip.why === 'little') ending = 'Little pepper.';
+      else if (tip.why === 'belowLowest') ending = `Below ${tip.lowest}: pass.`;
+      else if (tip.why === 'forced') ending = `You must bid: ${tip.lowest}, the lowest.`;
+      else {
+        const by = tip.toBeat === null ? '' : ` ${seatName(tip.toBeat.by)}'s ${bidName(tip.toBeat.bid)}`;
+        ending = `${capital(bidName(tip.want as Bid))} does not beat${by}: pass.`;
+      }
+      return `${opening}: ${countParts(tip.best)} + 1 for partner = ${halvesText(tip.total)}. ${ending}`;
+    }
+    case 'trump': {
+      const { best } = tip;
+      const count = best.short > 0 ? `${countParts(best)} = ${halvesText(best.alone)}` : countParts(best);
+      const ties = tiedWith(tip);
+      const tie =
+        ties.length === 0
+          ? ''
+          : ` ${capital(trumpList(ties))} ${ties.length === 1 ? 'ties' : 'tie'}; ${learnTrump(tip.trump)} comes first.`;
+      return `${capital(learnTrump(tip.trump))} counts the most: ${count}.${tie}`;
+    }
+    case 'partner': {
+      const on = tip.bid === 6 ? 'On little pepper' : `On a bid of ${tip.bid}`;
+      return tip.mode === 'together'
+        ? `${on}, bring partner along: their six cards are the +1 in your count.`
+        : `${on}, take a card: you need almost every trick.`;
+    }
+    case 'discard':
+      return tip.why === 'shortSuit'
+        ? `Discard ${cardShort(tip.card)}: the lowest card that isn't a trump or an ace, from the shortest suit that has one.`
+        : `Discard ${cardShort(tip.card)}: every card is a trump or an ace, so the lowest trump.`;
+  }
+}
+
+// The "Why?" sheets of Learn mode (spec 5.6).
+
+/** Titles, headings and the fixed paragraphs of the three sheets. */
+export const WHY = {
+  countTitle: 'How your hand counts',
+  partnerTitle: 'Partner or a card?',
+  discardTitle: 'Which card to discard',
+  eachCard: (trump: Trump): string =>
+    trump === NO_TRUMP ? 'Each card, at no trump' : `Each card, with ${learnTrump(trump)} as trump`,
+  whyTrump: 'Why this trump',
+  fromCount: 'From count to bid',
+  nameTrump: 'Naming the trump',
+  noCount: 'Too low to take a trick',
+  leadOnly: 'Counts only when the bidder leads at no trump',
+  shortRow: 'Short of three trumps',
+  partnerRow: 'Partner along',
+  partnerValue: '+1',
+  yourCount: 'Your count',
+  ruleOfThumb:
+    'A rule of thumb. The computer players think each hand through more carefully, so now and then they bid differently.',
+  ruleNote: 'A rule of thumb: the one the computer players start from.',
+  together: 'Bring partner along: a bid of 1 to 4',
+  togetherText:
+    "Your partner's six cards play too. Your count already gave them 1: about one trick. You need only some of the six tricks, and two hands share them.",
+  card: 'Take a card: a bid of 5, or little pepper',
+  cardText:
+    'You need almost every trick. You discard your weakest card, your partner hands you their best one (their highest trump, or with no trump their highest card), and your hand plays alone against the other two, as strong as it can be.',
+  testGames:
+    "In the computer players' test games, a bid of 5 was made 76 times in 100 with a card, and 69 with partner along.",
+  bigPepper: 'Big pepper',
+  bigPepperText: 'You always play alone, and no card is passed.',
+  discardRule:
+    "The rule: the lowest card that isn't a trump or an ace, from the shortest suit that has one. If every card is a trump or an ace, the lowest trump.",
+  passedOver: 'It passes over your trumps and your aces.',
+  thenPartner: 'Then your partner hands you their highest trump, or with no trump their highest card.',
+};
+
+const bidCall = (call: Bid): string => (call === 6 || call === 7 ? bidName(call) : `bid ${call}`);
+
+/** A count's cards as the sheet reads them: the trumps from the right bower down, then the other suits, high to low. */
+export function countOrder(lines: CountLine[], trump: Trump): CountLine[] {
+  const key = (card: Card): number =>
+    isTrump(card, trump) ? 1000 - strength(card, trump) : 100 * (1 + suitOf(card)) + (5 - rankOf(card)) + 1000;
+  return [...lines].sort((a, b) => key(a.card) - key(b.card));
+}
+
+/** The sum of a bid or trump tip in one line: "J♥︎ 1 · A♥︎ 1 · partner 1 = 3 → bid 3". */
+export function countSum(tip: BidTip | TrumpTip): string {
+  const { best } = tip;
+  const parts = countOrder(best.lines, best.trump)
+    .filter((l) => l.halves > 0)
+    .map((l) => `${cardShort(l.card)} ${halvesText(l.halves)}`);
+  if (best.short > 0) parts.push(`short ${halvesText(-best.short)}`);
+  parts.push('partner 1');
+  const total = halvesText(best.alone + 2);
+  const sum = `${parts.join(` ${DOT} `)} = ${total}`;
+  if (tip.step === 'trump') return `${sum} with partner`;
+  return `${sum} → ${tip.call === 'pass' ? 'pass' : bidCall(tip.call)}`;
+}
+
+/** Why one card counts what it counts, in a sentence. `hand` and `trump` give the length of an ace's suit. */
+export function reasonText(line: CountLine, hand: Card[], trump: Trump): string {
+  const reason: Reason = line.reason;
+  switch (reason) {
+    case 'right':
+      return 'Right bower, the top trump';
+    case 'run':
+      return 'Next in a run of trumps from the right bower';
+    case 'left3':
+      return 'Left bower, with three or more trumps';
+    case 'ace3':
+      return 'Ace of trump, with three or more trumps';
+    case 'trump':
+      return 'Another trump';
+    case 'aceShort': {
+      const suit = suitOf(line.card);
+      const length = hand.filter((card) => effectiveSuit(card, trump) === suit).length;
+      const name = singular(suit);
+      return length <= 1 ? `An ace, your only ${name}` : `An ace, with one other ${name}`;
+    }
+    case 'aceLong':
+      return 'An ace, in a suit of three or more';
+    case 'kingWithAce':
+    case 'ntKingWithAce':
+      return 'A king, with its ace';
+    case 'ntAce':
+      return 'An ace';
+    case 'ntKing':
+      return 'A king, with another card of its suit';
+    case 'ntQueen':
+      return 'A queen, with its ace and king';
+    case 'ntLeadOnly':
+      return WHY.leadOnly;
+    case 'none':
+      return WHY.noCount;
+  }
+}
+
+/** The five totals with partner, in the order of the tip: spades, hearts, diamonds, clubs, no trump. */
+export function totalsText(tip: BidTip | TrumpTip): string {
+  return tip.all.map((count) => `${learnTrump(count.trump)} ${halvesText(count.alone + 2)}`).join(` ${DOT} `);
+}
+
+/** The sentence above the totals: which trump counts the most. */
+export const whyTrumpText = (trump: Trump): string =>
+  `Every trump is counted the same way, and ${trump === NO_TRUMP ? 'no trump' : learnTrump(trump)} counts the most. With partner:`;
+
+/** Below the totals when others count as much as the best: the tie, and the order that settles it. Null with no tie. */
+export function trumpTieText(tip: BidTip | TrumpTip): string | null {
+  const ties = tiedWith(tip);
+  if (ties.length === 0) return null;
+  const order = ([0, 1, 2, 3, NO_TRUMP] as Trump[]).map(learnTrump).join(', ');
+  return `${capital(trumpList([tip.best.trump, ...ties]))} count the same; a tie goes to the first of ${order}.`;
+}
+
+/** From count to bid: one sentence for each way a bid tip can end. */
+export function fromCountText(tip: BidTip): string {
+  const total = halvesText(tip.total);
+  // The bid to beat, when there is one and the count beats it: ", which beats West's 3".
+  const beats = tip.toBeat === null ? '' : `, which beats ${seatName(tip.toBeat.by)}'s ${bidName(tip.toBeat.bid)}`;
+  switch (tip.why) {
+    case 'bid':
+      return `${total} ${tip.total % 2 === 1 ? `rounds down to a bid of ${tip.want}` : `is a bid of ${tip.want}`}${beats}. A count of 6 with partner is little pepper, and 6 alone is big pepper.`;
+    case 'little':
+      return `${total} with partner is little pepper${beats}: you ask for all six tricks. Alone, a count of 6 would be big pepper.`;
+    case 'big':
+      return `Your cards alone count ${halvesText(tip.best.alone)}: every trick. That is big pepper${beats}.`;
+    case 'belowLowest':
+      return `${total} is below the lowest bid of ${tip.lowest}, so pass.`;
+    case 'forced':
+      return `You are the dealer and everyone passed, so you must bid. The lowest bid is ${tip.lowest}.`;
+    case 'doesNotBeat': {
+      const by = tip.toBeat === null ? '' : ` ${seatName(tip.toBeat.by)}'s ${bidName(tip.toBeat.bid)}`;
+      return `${total} is a bid of ${bidName(tip.want as Bid)}, which does not beat${by}. So pass.`;
+    }
+  }
+}
+
+/** The trump step's sentence, in place of From count to bid. */
+export const trumpSentence = (tip: TrumpTip): string =>
+  `Name the trump with the biggest count. Here that is ${tip.trump === NO_TRUMP ? 'no trump' : learnTrump(tip.trump)}: ${halvesText(tip.best.alone + 2)} with partner.`;
+
+/** The partner sheet's opening line: "You bid 4 → bring partner along". */
+export const partnerHead = (tip: PartnerTip): string =>
+  `You bid ${bidName(tip.bid)} → ${tip.mode === 'together' ? 'bring partner along' : 'take a card'}`;
+
+/** The discard sheet's lines: the card, the rule's reach, and the suit. */
+export function discardWhy(tip: DiscardTip): string[] {
+  const card = cardShort(tip.card);
+  if (tip.why === 'lowestTrump')
+    return [`Discard ${card}. Every card you hold is a trump or an ace, so the lowest trump goes.`];
+  const suit = SUIT_NAMES[effectiveSuit(tip.card, tip.trump)];
+  return [
+    `Discard ${card}. ${WHY.passedOver}`,
+    `Your ${suit} are your shortest suit with a card to spare: ${tip.suitLength} ${tip.suitLength === 1 ? 'card' : 'cards'}.`,
+  ];
+}

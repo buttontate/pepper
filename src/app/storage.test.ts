@@ -203,11 +203,44 @@ describe('a save that cannot be used as it is (9.4)', () => {
   });
 });
 
+describe('preferences: Learn mode (Learn mode 5.1)', () => {
+  it('load as off from preferences saved before Learn mode, keeping the rules and speed', () => {
+    const kv = memory({
+      [PREFS_KEY]: '{"v":1,"settings":{"lowestBid":1,"noTrumpLead":"bidder"},"speed":"fast"}',
+    }).kv;
+    expect(loadPrefs(kv)).toEqual({
+      settings: { lowestBid: 1, noTrumpLead: 'bidder' },
+      speed: 'fast',
+      learn: false,
+    });
+  });
+  it('load as off when learn is not a boolean, keeping the rest', () => {
+    const kv = memory({
+      [PREFS_KEY]: '{"v":1,"settings":{"lowestBid":1,"noTrumpLead":"bidder"},"speed":"fast","learn":"yes"}',
+    }).kv;
+    expect(loadPrefs(kv)).toEqual({
+      settings: { lowestBid: 1, noTrumpLead: 'bidder' },
+      speed: 'fast',
+      learn: false,
+    });
+  });
+  it('round-trip learn: true', () => {
+    const m = memory();
+    const prefs = { settings: { lowestBid: 3, noTrumpLead: 'left' }, speed: 'normal', learn: true } as const;
+    savePrefs(m.kv, prefs);
+    expect(loadPrefs(m.kv)).toEqual(prefs);
+  });
+});
+
 describe('preferences', () => {
   it("start as the owner's table plays, at normal speed, and are kept under pepper:prefs (5.12, 6.5, 8.2)", () => {
     const m = memory();
-    expect(loadPrefs(m.kv)).toEqual({ settings: { lowestBid: 3, noTrumpLead: 'left' }, speed: 'normal' });
-    const prefs = { settings: { lowestBid: 1, noTrumpLead: 'bidder' }, speed: 'fast' } as const;
+    expect(loadPrefs(m.kv)).toEqual({
+      settings: { lowestBid: 3, noTrumpLead: 'left' },
+      speed: 'normal',
+      learn: false,
+    });
+    const prefs = { settings: { lowestBid: 1, noTrumpLead: 'bidder' }, speed: 'fast', learn: false } as const;
     savePrefs(m.kv, prefs);
     expect(JSON.parse(m.map.get(PREFS_KEY)!)).toEqual({ v: 1, ...prefs });
     expect(loadPrefs(m.kv)).toEqual(prefs);

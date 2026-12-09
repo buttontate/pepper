@@ -25,7 +25,7 @@ const menu = async (page: Page, entry: string) => {
 const none = async () => {};
 
 /** Every screen: its name, the saved game to open on (null for none), and how to get there once it is open. */
-const SCREENS: [string, (() => GameState) | null, (page: Page) => Promise<void>][] = [
+const SCREENS: [string, (() => GameState) | null, (page: Page) => Promise<void>, { learn?: boolean }?][] = [
   ['Home', null, none],
   ['Home with a game saved', midTrick, (page) => menu(page, 'Home')],
   ['where things stand', midTrick, none],
@@ -76,12 +76,42 @@ const SCREENS: [string, (() => GameState) | null, (page: Page) => Promise<void>]
   ['How to play', midTrick, (page) => menu(page, 'How to play')],
   ['Settings', midTrick, (page) => menu(page, 'Settings')],
   ['New game, asking first', midTrick, (page) => menu(page, 'New game')],
+  [
+    'Learn mode: why this bid',
+    () => firstToSpeak(),
+    async (page) => {
+      await humanStep(page);
+      await page.getByTestId('learn-line').click();
+    },
+    { learn: true },
+  ],
+  [
+    'Learn mode: partner or a card, why',
+    () => southMustDeclare(),
+    async (page) => {
+      await humanStep(page);
+      await tap(page, /^Hearts/);
+      await page.getByTestId('learn-line').click();
+    },
+    { learn: true },
+  ],
+  [
+    'Learn mode: the discard, why',
+    () => southMustDeclare(),
+    async (page) => {
+      await humanStep(page);
+      await tap(page, /^Hearts/);
+      await tap(page, /^Take a card/);
+      await page.getByTestId('learn-line').click();
+    },
+    { learn: true },
+  ],
 ];
 
-for (const [name, game, reach] of SCREENS) {
+for (const [name, game, reach, options] of SCREENS) {
   test(`no serious accessibility problem: ${name} (11.1 item 10)`, async ({ page }) => {
     if (game === null) await page.goto('./');
-    else await openWith(page, game());
+    else await openWith(page, game(), undefined, options);
     await reach(page);
     // For a moment after a tap on the centre's buttons, or one that carries the game on, the centre is marked
     // aria-disabled, and axe does not check the contrast of what is disabled: the scan waits for the moment to pass,

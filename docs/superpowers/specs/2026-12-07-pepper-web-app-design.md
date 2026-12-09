@@ -30,7 +30,7 @@ The rules are the reason to build it. If the scoring or the flow of a hand diffe
 
 - Online play between people, or passing one device around.
 - Accounts, leaderboards, statistics or a win/loss record.
-- Difficulty levels, hints, undo of a completed action.
+- Difficulty levels, undo of a completed action. Hints, except Learn mode's tips on the bidder's calls (6.9; the owner, 2026-12-08).
 - A tutorial or first-game walkthrough. Each decision states what is at stake instead (6.3).
 - Sound.
 - Rule variations beyond the two switches (no bid of 6, no "score what you take", no "must bid to win").
@@ -350,6 +350,10 @@ On wider screens the table is centred at a comfortable width. A phone on its sid
 ### 6.8 This hand
 
 A hand can be interrupted for a week, so nothing important may rely on memory. "This hand" lists, in order: every call; trump and whether the bidder is alone; the human's own discard and the card that came from North, or the card the human handed to North; the opinion and decision of the other team; and each finished trick with who led and who won. It shows the human only what a player in that seat would know.
+
+### 6.9 Learn mode
+
+Learn mode is a setting, Off by default, in Settings after Game speed. When it is on, at the bidder's four calls (bid, trump, partner or a card, discard) the choice of the rule of thumb (7.3) is ringed or marked, one line says why, and a "Why?" sheet explains the count card by card. The whole design is in `2026-12-08-learn-mode-design.md`.
 
 ## 7. Computer players
 

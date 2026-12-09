@@ -1,6 +1,6 @@
 // Spec 11.1 item 8: seven sizes, each checked in each state, with three assertions; and the cards' shape (6.6).
 import { expect, test, type Page } from '@playwright/test';
-import { gameFromDeal, type GameState } from '../src/engine/index.ts';
+import { gameFromDeal, parseCards, type GameState } from '../src/engine/index.ts';
 import {
   DEAL_A,
   bid,
@@ -9,14 +9,17 @@ import {
   handover,
   opinion,
   partner,
+  pass,
   playCards,
   run,
   trump,
 } from '../src/engine/testkit.ts';
 import {
   firstToSpeak,
+  forcedDealer,
   gameWon,
   handScored,
+  midTrick,
   southDecides,
   southHandsOver,
   southMustDeclare,
@@ -203,6 +206,158 @@ for (const [name, game] of WIDE) {
     await expectNoOverlap(page, label);
     await expectTapTargets(page, label);
     await expectCardsWhole(page, label);
+  });
+}
+
+/** South holds the longest trump line there is: a deduction and three trumps that tie (Learn mode 5.3). */
+const LONGEST_TRUMP_LINE = '♠︎ counts the most: 2½ − ½ short of trumps = 2. ♥︎, ♦︎ and no trump tie; ♠︎ comes first.';
+const longestTrumpLine = (): GameState => {
+  const south = parseCards('9S AS 9H 9D KC AC');
+  const rest = Array.from({ length: 24 }, (_, card) => card).filter((card) => !south.includes(card));
+  const hands = [south, rest.slice(0, 6), rest.slice(6, 12), rest.slice(12)];
+  return run(gameFromDeal({ hands, dealer: 3 }), bid(0, 3), pass(1), pass(2), pass(3));
+};
+
+// Learn mode (Learn mode 5.2 to 5.5): each of the bidder's four calls with its tip, at the seven sizes and in a wide font
+// at 320 by 450. The line, the ring and the marks must all fit, and none of them may be hidden to make room. On Deal A
+// five of South's cards count with spades as trump; the discard marks one card. Play has no tip, but Learn mode sets
+// North's seat in a row on short screens, so it is checked too.
+const LEARN: [
+  string,
+  string,
+  () => GameState,
+  (page: Page) => Promise<void>,
+  { ring: number; marks: number } | null,
+][] = [
+  [
+    'the first call with the lowest bid at 1',
+    '5.2',
+    allEight,
+    async (page) => {
+      await expect(centre(page).locator('[data-call]')).toHaveCount(8);
+    },
+    { ring: 1, marks: 5 },
+  ],
+  [
+    'a bid to beat',
+    '5.2',
+    () => run(gameFromDeal({ hands: DEAL_A, dealer: 2 }), bid(3, 4)),
+    async () => {},
+    { ring: 1, marks: 5 },
+  ],
+  ['the forced dealer', '5.2', forcedDealer, async () => {}, { ring: 1, marks: 5 }],
+  ['the trump step', '5.3', () => southMustDeclare(4), async () => {}, { ring: 1, marks: 5 }],
+  [
+    'the trump step with the longest line',
+    '5.3',
+    longestTrumpLine,
+    async (page) => {
+      await expect(page.getByTestId('learn-line')).toContainText(LONGEST_TRUMP_LINE);
+    },
+    { ring: 1, marks: 4 },
+  ],
+  ['the partner step', '5.4', () => southMustDeclare(4), (page) => tap(page, /^Spades/), { ring: 1, marks: 0 }],
+  [
+    'the discard step',
+    '5.5',
+    () => southMustDeclare(5),
+    async (page) => {
+      await tap(page, /^Spades/);
+      await tap(page, /^Take a card/);
+    },
+    { ring: 0, marks: 1 },
+  ],
+  [
+    'the discard step with the marked card chosen',
+    '5.5',
+    () => southMustDeclare(5),
+    async (page) => {
+      await tap(page, /^Spades/);
+      await tap(page, /^Take a card/);
+      const marked = page.getByTestId('hand').locator('[data-card="9D"]');
+      await expect(marked.locator('.learn-mark')).toHaveText('Out');
+      await marked.click();
+      await expect(marked).toHaveAttribute('data-selected', 'true');
+      await expect(centre(page).getByRole('button', { name: 'Discard 9 of diamonds' })).toBeVisible();
+    },
+    { ring: 0, marks: 1 },
+  ],
+  [
+    'play',
+    '3',
+    midTrick,
+    async (page) => {
+      await expect(page.getByTestId('hand').locator('[data-state="playable"]').first()).toBeVisible();
+      await expect(page.getByTestId('table')).toHaveAttribute('data-learn-mode', 'true');
+    },
+    null,
+  ],
+];
+/** Opens the state with Learn mode on, carries the picked-up game on, and reaches the step. */
+async function openLearn(page: Page, game: () => GameState, reach: (page: Page) => Promise<void>) {
+  await openWith(page, game(), '?pace=off', { learn: true });
+  if ((await waiting(page)) === 'carry-on') await centre(page).getByRole('button', { name: 'Carry on' }).click();
+  await reach(page);
+}
+/**
+ * The tip shows whole: the line, the ring on one key (none at the discard) and the marks on the cards. With no tip (null),
+ * there is no line, ring or mark.
+ */
+async function expectTip(page: Page, tip: { ring: number; marks: number } | null, label: string) {
+  if (tip === null) {
+    await expect(page.getByTestId('learn-line'), `no line ${label}`).toHaveCount(0);
+    await expect(page.locator('[data-learn="pick"]'), `no ring ${label}`).toHaveCount(0);
+    await expect(page.locator('.learn-mark'), `no mark ${label}`).toHaveCount(0);
+    return;
+  }
+  const { ring, marks } = tip;
+  await expect(page.getByTestId('learn-line'), `the line ${label}`).toBeVisible();
+  await expect(page.locator('[data-learn="pick"]'), `the ring ${label}`).toHaveCount(ring);
+  if (ring > 0) await expect(page.locator('[data-learn="pick"]'), `the ring ${label}`).toBeVisible();
+  await expect(page.getByTestId('hand').locator('.learn-mark'), `the marks ${label}`).toHaveCount(marks);
+  for (const mark of await page.getByTestId('hand').locator('.learn-mark').all())
+    await expect(mark, `a mark ${label}`).toBeVisible();
+  // The chip and "Why?" are drawn with a background or a border, which reach as far as their boxes. A box no taller than
+  // one line of the line's text stays clear of the lines above and below: an inline box is centred on its own line, and
+  // an inline block can only make its own line taller (Learn mode 5.2).
+  const tall = await page.getByTestId('learn-line').evaluate((line) => {
+    const lineHeight = parseFloat(getComputedStyle(line).lineHeight);
+    return [...line.querySelectorAll('.learn-label, .learn-why')].flatMap((part) => {
+      const height = part.getBoundingClientRect().height;
+      return height > lineHeight + 0.5
+        ? [`${part.className} is ${height.toFixed(1)}px high in a ${lineHeight}px line`]
+        : [];
+    });
+  });
+  expect(tall, `the chip and "Why?" reach into the next line ${label}`).toEqual([]);
+}
+for (const [name, section, game, reach, tip] of LEARN) {
+  test(`layout holds at every size in Learn mode: ${name} (Learn mode ${section}, 11.1 item 8)`, async ({ page }) => {
+    await openLearn(page, game, reach);
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      const label = `in Learn mode, "${name}", at ${width} by ${height}`;
+      await expectTip(page, tip, label);
+      await expectNoScroll(page, label);
+      await expectNoOverlap(page, label);
+      await expectTapTargets(page, label);
+      await expectCardsWhole(page, label);
+      await expectHandFaces(page, label);
+    }
+  });
+  test(`a wide font squeezes nothing at 320 by 450 in Learn mode: ${name} (Learn mode ${section}, 11.1 item 8)`, async ({
+    page,
+  }) => {
+    await openLearn(page, game, reach);
+    await page.setViewportSize({ width: 320, height: 450 });
+    await page.addStyleTag({ content: WIDE_FONT });
+    const label = `in Learn mode, "${name}", in a wide font at 320 by 450`;
+    await expectTip(page, tip, label);
+    await expectNoScroll(page, label);
+    await expectNoOverlap(page, label);
+    await expectTapTargets(page, label);
+    await expectCardsWhole(page, label);
+    await expectHandFaces(page, label);
   });
 }
 

@@ -37,17 +37,25 @@ export interface HandProps {
   /** While the deal is shown (6.3 step 1): the k-th card dealt lands face down in the k-th place from the left. */
   dealing: HandDeal | null;
   onTap(card: Card): void;
+  /**
+   * Learn mode's marks (Learn mode 5.2, 5.5): what a card counts, or that it is the one to discard, at its foot. Seen,
+   * not heard: the card keeps its name, and the line on the panel says it all.
+   */
+  marks?: ReadonlyMap<Card, string>;
 }
 
-export function Hand({ cards, trump, stateOf, selected, fromPartner, dealing, onTap }: HandProps) {
+export function Hand({ cards, trump, stateOf, selected, fromPartner, dealing, onTap, marks }: HandProps) {
+  const marked = marks !== undefined && marks.size > 0;
   return (
-    <div className="hand" data-testid="hand" data-region="hand">
+    // A hand with marks keeps room for one at the foot of every card, so that the suits stay level across the hand.
+    <div className="hand" data-testid="hand" data-region="hand" data-marks={marked ? true : undefined}>
       {cards.map((card, k) => {
         const state = stateOf(card);
         const fromNorth = card === fromPartner;
         const name = cardName(card, trump);
         const lands = dealing?.lands[k];
         const arriving = dealing !== null && lands !== undefined;
+        const mark = marks?.get(card);
         return (
           <button
             key={card}
@@ -69,6 +77,11 @@ export function Hand({ cards, trump, stateOf, selected, fromPartner, dealing, on
           >
             <span className="visually-hidden">{fromNorth ? fromNorthName(name) : name}</span>
             <CardFace card={card} trump={trump} bower={false} />
+            {mark !== undefined && (
+              <span className="learn-mark" aria-hidden="true">
+                {mark}
+              </span>
+            )}
             {fromNorth && (
               <span className="from-north" aria-hidden="true">
                 {FROM_NORTH_MARK}

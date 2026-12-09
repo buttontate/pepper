@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Controller } from '../app/controller.ts';
+import type { Tip } from '../app/learn.ts';
 import type { SeatView } from '../engine/index.ts';
 import { happened } from '../app/words.ts';
 import { createBackStack, type BackStack } from './backStack.ts';
@@ -14,6 +15,7 @@ import {
   type MenuChoice,
 } from './Sheets.tsx';
 import { Table } from './Table.tsx';
+import { WhySheet } from './WhySheet.tsx';
 
 type Panel = 'menu' | 'thisHand' | 'scoreSheet' | 'howToPlay' | 'settings' | 'newGame' | null;
 
@@ -36,6 +38,8 @@ function Announcer({ controller }: { controller: Controller }) {
 export function App({ controller, homeNotes }: { controller: Controller; homeNotes: ReactNode }) {
   const snap = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const [panel, setPanel] = useState<Panel>(null);
+  // The tip that "Why?" explains; it counts as an open panel, and the tip itself stays on the table.
+  const [why, setWhy] = useState<Tip | null>(null);
   // Every new game starts a new round, so the table starts afresh: no draft, pick or confirmation carries over.
   const [round, setRound] = useState(0);
   const newGame = () => {
@@ -44,7 +48,7 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
   };
   const close = () => setPanel(null);
 
-  const open = panel !== null;
+  const open = panel !== null || why !== null;
   useEffect(() => {
     if (open) controller.pause();
     else controller.resume();
@@ -52,7 +56,8 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
 
   // The back gesture closes the open panel, and otherwise returns Home. Nothing is discarded: the game is saved.
   const onBack = useEffectEvent(() => {
-    if (panel !== null) setPanel(null);
+    if (why !== null) setWhy(null);
+    else if (panel !== null) setPanel(null);
     else controller.goHome();
   });
   const backStack = useRef<BackStack | null>(null);
@@ -106,12 +111,14 @@ export function App({ controller, homeNotes }: { controller: Controller; homeNot
           key={round}
           snap={snap}
           controller={controller}
-          covered={panel !== null}
+          covered={open}
           onMenu={() => setPanel('menu')}
           onScoreSheet={() => setPanel('scoreSheet')}
           onNewGame={newGame}
+          onWhy={(tip) => setWhy(tip)}
         />
       )}
+      {why !== null && <WhySheet tip={why} onClose={() => setWhy(null)} />}
       {panel === 'newGame' && snap.view !== null && (
         <NewGameSheet
           view={snap.view}

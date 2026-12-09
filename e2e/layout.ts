@@ -123,7 +123,7 @@ export async function expectCardsWhole(page: Page, label = ''): Promise<void> {
       const ratio = box.width / box.height;
       if (ratio < 0.664 || ratio > 0.764)
         out.push(`${name(card)} is ${Math.round(box.width)} by ${Math.round(box.height)}`);
-      for (const word of card.querySelectorAll('.rank, .suit, .bower, .tag, .from-north')) {
+      for (const word of card.querySelectorAll('.rank, .suit, .bower, .tag, .from-north, .learn-mark')) {
         const w = word.getBoundingClientRect();
         if (
           w.left < box.left - 0.5 ||
@@ -153,8 +153,8 @@ export async function expectCardsWhole(page: Page, label = ''): Promise<void> {
  * Every card in the hand shows its rank above a larger suit set in the middle of the card, and no bower word (6.2, the
  * owner, 2026-12-08): the rank's box ends where the suit's begins (to half a pixel), the suit's type is at least 1.3
  * times the rank's, the suit's centre lies between 35% and 70% of the card's height, the mark of a card from North
- * is below the suit, and the suit's colour is 4.5 to 1 or more on the card's face, dimmed or not. A trump's face is
- * yellow and any other card's is neutral.
+ * and Learn mode's mark are below the suit (Learn mode 5.2), and the suit's colour is 4.5 to 1 or more on the card's
+ * face, dimmed or not. A trump's face is yellow and any other card's is neutral.
  */
 export async function expectHandFaces(page: Page, label = ''): Promise<void> {
   const problems = await page.evaluate(() => {
@@ -182,6 +182,9 @@ export async function expectHandFaces(page: Page, label = ''): Promise<void> {
       const north = card.querySelector('.from-north');
       if (north !== null && north.getBoundingClientRect().top < s.bottom - 0.5)
         out.push(`${name}: the mark of a card from North is over the suit`);
+      const learn = card.querySelector('.learn-mark');
+      if (learn !== null && learn.getBoundingClientRect().top < s.bottom - 0.5)
+        out.push(`${name}: the Learn mode mark is over the suit`);
       // The suit's colour on the card's face, dimmed or not, to 4.5 to 1 (6.7).
       const rgb = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
       const light = (css: string) => {

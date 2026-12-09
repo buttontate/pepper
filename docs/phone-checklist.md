@@ -39,6 +39,7 @@ Things found while building the app that no automated test can judge.
 10. Send yourself the app's address in a private message in Facebook Messenger or Instagram, and open it from there, inside that app. The game should start, with no "too old" message.
 11. At normal speed, a new hand opens with a short shuffle at the dealer and the cards dealt round the table, and a tap on the table skips it. On Fast, or with reduce motion turned on in the phone's settings, the cards simply appear.
 12. In daylight, the call buttons, the D token and the bid to beat read clearly, and the colour of each call button is not the only thing that tells the calls apart.
+13. Turn Learn mode on in Settings. On your next call the counted cards show their values, one key is ringed, and the line above the keys says why; open each 'Why?' as you bid, name trump, choose partner or a card, and discard.
 
 ## Log
 

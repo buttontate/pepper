@@ -24,7 +24,7 @@ describe('the controller: starting', () => {
       paused: false,
       waitingForTap: false,
     });
-    expect(h.snap().prefs).toEqual({ settings: DEFAULT_SETTINGS, speed: 'normal' });
+    expect(h.snap().prefs).toEqual({ settings: DEFAULT_SETTINGS, speed: 'normal', learn: false });
   });
   it('starts a new game for seat 0 from a fresh seed and the saved rules, and shows the table (8.2, 8.3)', () => {
     const h = harness({
@@ -118,6 +118,15 @@ describe('the controller: the human acts', () => {
   });
 });
 
+describe('the controller: Learn mode (Learn mode 5.1)', () => {
+  it('setLearn turns the preference on and saves it', () => {
+    const h = opened(southToLead());
+    h.controller.setLearn(true);
+    expect(h.snap().prefs.learn).toBe(true);
+    expect(JSON.parse(h.map.get(PREFS_KEY)!).learn).toBe(true);
+  });
+});
+
 describe('the controller: rules, speed and leaving', () => {
   it('saves the two rules and applies them to the game from the next hand (5.12, 6.1 item 6)', () => {
     const h = opened(southToLead());
@@ -126,6 +135,7 @@ describe('the controller: rules, speed and leaving', () => {
       v: 1,
       settings: { lowestBid: 1, noTrumpLead: 'bidder' },
       speed: 'normal',
+      learn: false,
     });
     expect(h.snap().prefs.settings).toEqual({ lowestBid: 1, noTrumpLead: 'bidder' });
     expect(h.saved().settings).toEqual({ lowestBid: 1, noTrumpLead: 'bidder' });

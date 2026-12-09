@@ -281,6 +281,16 @@ export function SettingsSheet({
         value={snap.prefs.speed}
         onPick={(speed) => controller.setSpeed(speed)}
       />
+      <Choices<'off' | 'on'>
+        label={SETTING_LABELS.learn}
+        note={false}
+        options={[
+          ['off', SETTING_LABELS.learns.off],
+          ['on', SETTING_LABELS.learns.on],
+        ]}
+        value={snap.prefs.learn ? 'on' : 'off'}
+        onPick={(pick) => controller.setLearn(pick === 'on')}
+      />
       {snap.botsFellBack && <p>{FALLBACK_LINE}</p>}
       <p data-testid="version">{versionLine(__APP_VERSION__)}</p>
     </Sheet>

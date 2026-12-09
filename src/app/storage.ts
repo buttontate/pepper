@@ -15,8 +15,9 @@ export type Speed = 'relaxed' | 'normal' | 'fast';
 export interface Prefs {
   settings: Settings;
   speed: Speed;
+  learn: boolean;
 }
-export const DEFAULT_PREFS: Prefs = { settings: DEFAULT_SETTINGS, speed: 'normal' };
+export const DEFAULT_PREFS: Prefs = { settings: DEFAULT_SETTINGS, speed: 'normal', learn: false };
 
 /** The part of localStorage the app uses. */
 export interface KeyValue {
@@ -269,10 +270,14 @@ export function loadPrefs(kv: KeyValue): Prefs {
   return {
     settings: { lowestBid: p.settings.lowestBid, noTrumpLead: p.settings.noTrumpLead },
     speed: p.speed as Speed,
+    learn: p.learn === true,
   };
 }
 
 /** Throws when the device refuses the write. */
 export function savePrefs(kv: KeyValue, prefs: Prefs): void {
-  kv.setItem(PREFS_KEY, JSON.stringify({ v: SAVE_VERSION, settings: prefs.settings, speed: prefs.speed }));
+  kv.setItem(
+    PREFS_KEY,
+    JSON.stringify({ v: SAVE_VERSION, settings: prefs.settings, speed: prefs.speed, learn: prefs.learn }),
+  );
 }

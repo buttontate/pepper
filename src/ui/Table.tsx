@@ -1,9 +1,11 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { cardCode, sortHand, type Card, type Seat, type SeatView } from '../engine/index.ts';
 import type { Controller, Snapshot } from '../app/controller.ts';
+import { bidTip, discardTip, partnerTip, trumpTip, type Tip } from '../app/learn.ts';
 import {
   GAME_TO,
   LABELS,
+  LEARN,
   LED_WORD,
   MUST_PLAY_CLUBS,
   SCORE_STRIP_OPENS,
@@ -11,6 +13,7 @@ import {
   WINS_WORD,
   cardsHeld,
   dealsLine,
+  markText,
   promptLine,
   seatLabel,
   seatNoteItems,
@@ -44,6 +47,8 @@ export interface TableProps {
   onMenu(): void;
   onScoreSheet(): void;
   onNewGame(): void;
+  /** Opens the explanation of Learn mode's tip (Learn mode 5.6). */
+  onWhy(tip: Tip): void;
 }
 
 /** Where each seat's card lies in the trick: the human below, North above, West left, East right. */
@@ -181,7 +186,32 @@ function TrickArea({ view }: { view: SeatView }) {
   );
 }
 
-export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGame }: TableProps) {
+/**
+ * Learn mode's tip for the bidder's call on show (Learn mode 5.2 to 5.5): the bid on the human's turn to call, and
+ * through a declaration the step the draft is at, the trump drafted ruling the discard. Null at any other time.
+ */
+function tipFor(view: SeatView, draft: Draft, declaring: boolean): Tip | null {
+  if (view.phase === 'bidding') return bidTip(view);
+  if (!declaring) return null;
+  if (draft.step === 'trump') return trumpTip(view);
+  if (draft.step === 'partner') return partnerTip(view);
+  const trump = draft.trump ?? view.trump;
+  return trump === null ? null : discardTip(view, trump);
+}
+
+/**
+ * The marks on the hand's cards for a tip: at the bid and trump steps what each card counts toward the tip's trump
+ * (Learn mode 5.2, 5.3), and at the discard the card to discard (5.5). None at partner or a card (5.4).
+ */
+function marksFor(tip: Tip | null): ReadonlyMap<Card, string> | undefined {
+  if (tip === null || tip.step === 'partner') return undefined;
+  if (tip.step === 'discard') return new Map([[tip.card, LEARN.discardMark]]);
+  return new Map(
+    tip.best.lines.filter((line) => line.halves > 0).map((line) => [line.card, markText(line.halves as 1 | 2)]),
+  );
+}
+
+export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGame, onWhy }: TableProps) {
   const view = snap.view as SeatView;
   // The reason a card was refused belongs to the view it was tapped in: a new view clears it.
   const [refused, setRefused] = useState<{ view: SeatView; card: Card } | null>(null);
@@ -281,6 +311,9 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
   };
   const beforeLead = ['bidding', 'trump', 'partner', 'discard', 'handover', 'opinion', 'decision'].includes(view.phase);
   const handTrump = declaring ? (draft.trump ?? view.trump) : view.trump;
+  // Learn mode tips only over its own panel: never while a deal is shown or a picked-up game waits for a tap.
+  const tip = snap.prefs.learn && deal === null && !snap.waitingForTap ? tipFor(view, draft, declaring) : null;
+  const learn = tip === null ? undefined : { tip, onWhy: () => onWhy(tip) };
   let panel = null;
   if (deal !== null) {
     // The centre shows the deal, not a panel, even when the first call is the human's (6.3 step 1).
@@ -291,15 +324,25 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
       <GameOverPanel view={view} onNewGame={onNewGame} onScoreSheet={onScoreSheet} onHome={() => controller.goHome()} />
     );
   } else if (view.phase === 'handEnd') panel = <ResultPanel view={view} onNext={() => controller.nextHand()} />;
-  else if (mine && view.phase === 'bidding') panel = <BidPanel view={view} onCall={(a) => controller.act(a)} />;
-  else if (declaring) {
-    panel = <DeclarePanel view={view} draft={draft} onDraft={setDraftState} onConfirm={sendDeclaration} />;
+  else if (mine && view.phase === 'bidding') {
+    panel = <BidPanel view={view} onCall={(a) => controller.act(a)} learn={learn} />;
+  } else if (declaring) {
+    panel = (
+      <DeclarePanel view={view} draft={draft} onDraft={setDraftState} onConfirm={sendDeclaration} learn={learn} />
+    );
   } else if (handingOver) panel = <HandOverPanel card={picked} onConfirm={sendHandOver} />;
   else if (mine && view.phase === 'decision') panel = <DecidePanel view={view} onDecide={(a) => controller.act(a)} />;
   else if (beforeLead) panel = <StoryPanel view={view} />;
 
   return (
-    <div className="table" data-testid="table" data-phase={view.phase} data-covered={covered} onClick={onTableTap}>
+    <div
+      className="table"
+      data-testid="table"
+      data-phase={view.phase}
+      data-covered={covered}
+      data-learn-mode={snap.prefs.learn ? true : undefined}
+      onClick={onTableTap}
+    >
       <div className="strip" data-region="strip">
         <button type="button" className="strip-score" data-testid="score-strip" onClick={onScoreSheet}>
           <ScoreSpans scores={view.scores} />
@@ -366,6 +409,7 @@ export function Table({ snap, controller, covered, onMenu, onScoreSheet, onNewGa
               deal === null ? null : { lands: deal.lands[0] ?? [], turnOver: deal.turnOver, turnFor: deal.turnFor }
             }
             onTap={onTap}
+            marks={marksFor(tip)}
           />
         )}
         <p className="prompt" data-testid="prompt" data-region="prompt">

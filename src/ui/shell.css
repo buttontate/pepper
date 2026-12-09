@@ -237,6 +237,15 @@ body {
 .sheet-table th[scope='row'] {
   font-weight: 700;
 }
+/* The count sheet: the total in bold, and the rule-of-thumb note quiet. */
+.sheet-total th,
+.sheet-total td {
+  font-weight: 800;
+}
+.sheet-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 /* The score sheet's five columns: figures never wrap, the result is quieter, Us and Them wear their colours. */
 .score-sheet td:nth-child(n + 4) {
   white-space: nowrap;

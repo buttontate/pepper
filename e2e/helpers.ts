@@ -2,17 +2,30 @@
 import type { Locator, Page } from '@playwright/test';
 import type { GameState } from '../src/engine/index.ts';
 
-/** Puts a prepared game in storage before the app starts, then opens the app. Call it once per test. */
-export async function openWith(page: Page, game: GameState, query = '?pace=off'): Promise<void> {
+/**
+ * Puts a prepared game in storage before the app starts, then opens the app. Call it once per test. With `learn`, the
+ * preferences turn Learn mode on as well; the saved game keeps its own rules.
+ */
+export async function openWith(
+  page: Page,
+  game: GameState,
+  query = '?pace=off',
+  options: { learn?: boolean } = {},
+): Promise<void> {
+  const prefs =
+    options.learn === true
+      ? JSON.stringify({ v: 1, settings: { lowestBid: 3, noTrumpLead: 'left' }, speed: 'normal', learn: true })
+      : null;
   await page.addInitScript(
-    ([key, value]: string[]) => {
+    ([key, value, prefsKey, prefsValue]: (string | null)[]) => {
       // Only on the first load, so that a reload finds what the app itself saved.
       if (sessionStorage.getItem('pepper-test:seeded') === null) {
         sessionStorage.setItem('pepper-test:seeded', '1');
         localStorage.setItem(key!, value!);
+        if (prefsValue !== null && prefsValue !== undefined) localStorage.setItem(prefsKey!, prefsValue);
       }
     },
-    ['pepper:save', JSON.stringify({ v: 1, game })],
+    ['pepper:save', JSON.stringify({ v: 1, game }), 'pepper:prefs', prefs],
   );
   await page.goto('./' + query);
 }
