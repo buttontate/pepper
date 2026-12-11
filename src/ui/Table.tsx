@@ -21,6 +21,7 @@ import {
   trickCardName,
   trickSeats,
   teamOf,
+  trumpKey,
   trumpLineParts,
   whyNotPlayable,
 } from '../app/words.ts';
@@ -82,7 +83,12 @@ function SeatBlock({ view, seat, deal }: { view: SeatView; seat: Seat; deal: Dea
     >
       <span className="seat-name">{seatLabel(seat)}</span>
       {notes.map((note) => (
-        <span key={note.kind} className="seat-note" data-note={note.kind}>
+        <span
+          key={note.kind}
+          className="seat-note"
+          data-note={note.kind}
+          data-pepper={note.kind === 'bid' && (view.calls[seat] === 6 || view.calls[seat] === 7) ? true : undefined}
+        >
           {note.kind === 'dealer' ? (
             <>
               <span className="dealer-button" aria-hidden="true">
@@ -134,11 +140,24 @@ function Tracker({ tricks }: { tricks: [number, number] }) {
 
 function TrumpLine({ view }: { view: SeatView }) {
   const parts = trumpLineParts(view);
+  // The suit is drawn larger than the word, and red for hearts and diamonds, so it reads at a glance.
+  const key = view.trump === null ? null : trumpKey(view.trump);
   return (
     <p className="trump-line" data-testid="trump-line" data-region="trump">
       {parts !== null && (
         <>
-          <span className="trump-head">{parts.head}</span>
+          <span className="trump-head">
+            {key === null || key.symbol === '' ? (
+              parts.head
+            ) : (
+              <>
+                Trump{' '}
+                <span className="tl-suit" data-red={key.red}>
+                  {key.symbol}
+                </span>
+              </>
+            )}
+          </span>
           {parts.tricks !== null && (
             <>
               <span className="tl-dot"> · </span>

@@ -194,22 +194,27 @@
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink);
-  font-size: 0.85rem;
+  font-size: 1.05rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-/* In the 52px side columns a pepper bid wraps between words: a rounder box, no capitals. */
+/* In the 52px side columns a bid has a rounder box and no capitals. "bid 3" fits large; a pepper bid wraps between
+   words, and "pepper" in a wide font fits the column only at 0.7rem. */
 .area-west .seat-note[data-note='bid'],
 .area-east .seat-note[data-note='bid'] {
   padding: 1px;
   border-radius: 8px;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: 0.9rem;
+  font-weight: 800;
   line-height: 1.15;
   letter-spacing: 0;
   text-transform: none;
   overflow-wrap: normal;
+}
+.area-west .seat-note[data-note='bid'][data-pepper],
+.area-east .seat-note[data-note='bid'][data-pepper] {
+  font-size: 0.7rem;
 }
 .seat-note[data-note='dealer'] {
   margin: 3px 0 1px;
@@ -355,13 +360,27 @@
 .trump-line:empty {
   display: none;
 }
-/* "Trump ♠︎" is a paper chip. */
+/* "Trump ♠︎" is a paper chip, as large as the bid's, and its suit larger still. */
 .trump-head {
   padding: 1px 10px;
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink);
+  font-size: 1.05rem;
   font-weight: 800;
+  line-height: 1.3;
+}
+/* A box one em high that keeps the glyph's taller text box inside it, so the chip holds the suit without spilling out. */
+.tl-suit {
+  display: inline-block;
+  overflow: clip;
+  font-size: 1.35em;
+  font-weight: 400;
+  line-height: 1;
+  vertical-align: -0.12em;
+}
+.tl-suit[data-red='true'] {
+  color: var(--card-red);
 }
 /* The chip already sets the two apart, so the dot is hidden to the eye and still heard (as .visually-hidden does). */
 .tl-dot {
